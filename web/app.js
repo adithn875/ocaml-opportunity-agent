@@ -377,14 +377,6 @@ async function markNotificationRead(id) {
   await loadNotifications();
 }
 
-async function initializeNotificationState() {
-  if (!user) return;
-  await client.from("user_notification_states").upsert({
-    user_id: user.id,
-    last_checked_at: new Date().toISOString(),
-  });
-}
-
 async function enableBrowserPush() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !config?.vapidPublicKey) {
     pushStatus.textContent = "Browser notifications are not configured for this site yet.";
@@ -609,7 +601,6 @@ document.querySelector("#profile-form").addEventListener("submit", async (event)
   });
   if (error) return setMessage(`Could not save profile: ${error.message}`);
   await loadUserData();
-  await initializeNotificationState();
   renderJobs();
   setMessage("Matching profile saved.");
 });
@@ -622,7 +613,6 @@ document.querySelector("#alert-form").addEventListener("submit", async (event) =
     frequency: document.querySelector("#alert-frequency").value,
   });
   setMessage(error ? error.message : "Alert preferences saved.");
-  if (!error) await initializeNotificationState();
 });
 
 connectTelegramButton.addEventListener("click", connectTelegram);
