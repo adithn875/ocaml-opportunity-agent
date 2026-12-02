@@ -83,6 +83,9 @@ nav a { text-decoration: none; }
 .auth-panel { justify-self: end; font-family: system-ui, sans-serif; font-size: 0.78rem; }
 .auth-panel > p { margin: 0 0 0.35rem; text-align: right; color: var(--muted); }
 .auth-form { display: flex; gap: 0.35rem; align-items: center; }
+.auth-form[hidden] {
+    display: none !important;
+}
 .auth-form input { width: 8.25rem; padding: 0.35rem; }
 .auth-form button, .quiet-button { padding: 0.35rem 0.5rem; font-size: 0.78rem; }
 .quiet-button { background: transparent; color: var(--ink); border-color: var(--line); }
