@@ -3,6 +3,10 @@ name: OCaml Opportunity Agent
 on:
   schedule:
     - cron: '30 1 * * *' # 1:30 AM UTC = 7:00 AM IST
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/agent.yml
   workflow_dispatch:
     inputs:
       send_telegram_test:
@@ -17,7 +21,7 @@ concurrency:
 
 jobs:
   agent:
-    if: ${{ inputs.send_telegram_test != true }}
+    if: ${{ github.event_name != 'push' && inputs.send_telegram_test != true }}
     runs-on: ubuntu-latest
     env:
       # Keep the collector pointed at the same public Supabase project as the
@@ -154,7 +158,7 @@ jobs:
           PYTHONPATH=src python -c 'from pathlib import Path; from ocaml_agent.telegram import send_message; details = Path("sync-failure.txt").read_text() if Path("sync-failure.txt").exists() else "A pipeline step failed before Supabase sync."; send_message("🚨 OCaml Opportunity Agent failed\n\n" + details[-3000:] + "\n\nLogs: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}")' || true
 
   telegram-test:
-    if: ${{ inputs.send_telegram_test == true }}
+    if: ${{ inputs.send_telegram_test == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[send-telegram-test]')) }}
     runs-on: ubuntu-latest
     env:
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
