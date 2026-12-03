@@ -19,6 +19,7 @@
 - [x] Configure Supabase URL and keys (production sync succeeded)
 - [x] Configure VAPID keys for web push (public key is deployed; delivery was previously exercised)
 - [x] Configure Telegram bot token (linked-subscription workflow succeeded)
+- [x] Verify standalone linked-account Telegram test delivery (isolated workflow succeeded on 04/12/2026)
 - [x] Configure LLM provider (Groq) (production scoring step succeeded)
 - [x] Configure GitHub Actions secrets (latest agent workflow completed successfully)
 - [ ] Configure optional Sentry DSN (required only to activate external Sentry reporting)
