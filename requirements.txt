@@ -5,3 +5,5 @@ scrapling[fetchers]
 agent-reach @ https://github.com/Panniantong/agent-reach/archive/main.zip
 pyyaml
 pywebpush
+sentry-sdk
+feedparser

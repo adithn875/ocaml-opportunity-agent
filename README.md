@@ -307,6 +307,14 @@ To enable the workflow in your own fork, configure the repository secrets and va
 
 Never put secret values directly into workflow YAML or source code.
 
+### Worker error tracking
+
+The background workers support optional Sentry error tracking. Add `SENTRY_DSN`
+as a GitHub Actions secret to enable it in production; the workflow sets the
+environment to `production`. The integration sends no default personally
+identifiable information and records only unhandled worker failures. Without a
+DSN, the application runs normally with error tracking disabled.
+
 ## Testing
 
 Run the relevant tests from the repository root:

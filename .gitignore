@@ -7,3 +7,19 @@ __pycache__/
 # OCaml/Dune build artifacts
 _build/
 ocaml-scoring/ocaml_scoring/_build/
+
+# Generated backup artifacts
+*.bak
+*.backup-*
+*.before-markdown-fix.bak
+*.repaired
+
+# Cloudflare local state
+.wrangler/
+
+# Generated state
+ocaml-opportunity-agent-state/
+architecture/ocaml-opportunity-agent.browser-check.json
+architecture/ocaml-opportunity-agent.delivery.json
+architecture/ocaml-opportunity-agent.finalize.json
+architecture/ocaml-opportunity-agent.finalize-summary.json

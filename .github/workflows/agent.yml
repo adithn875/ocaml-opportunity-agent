@@ -17,6 +17,8 @@ jobs:
       # Cloudflare web deployment. The service-role key remains a secret.
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      SENTRY_ENVIRONMENT: production
 
     steps:
       - name: Checkout public repo

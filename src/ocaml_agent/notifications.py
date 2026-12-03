@@ -4,6 +4,7 @@ import os
 from datetime import UTC, datetime
 
 from .user_alerts import Supabase, matches_profile, now, parse_time
+from .telemetry import configure_error_tracking
 
 
 MAX_NOTIFICATIONS_PER_USER = 10
@@ -130,6 +131,8 @@ def send_web_push(supabase: Supabase) -> int:
 
 
 def main() -> None:
+    configure_error_tracking()
+
     supabase = Supabase(
         os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     )

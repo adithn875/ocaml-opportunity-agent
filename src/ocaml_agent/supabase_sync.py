@@ -8,6 +8,7 @@ from urllib import error, request
 
 from . import db
 from .job_tags import derive_tags
+from .telemetry import configure_error_tracking
 
 
 DB_PATH = Path("data/agent.db")
@@ -240,6 +241,8 @@ def upload_source_runs(
 
 
 def main() -> None:
+    configure_error_tracking()
+
     parser = argparse.ArgumentParser(description="Upload collected jobs to Supabase.")
     parser.add_argument("--db", type=Path, default=DB_PATH)
     parser.add_argument("--dry-run", action="store_true")

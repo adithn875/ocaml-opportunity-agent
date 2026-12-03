@@ -6,9 +6,12 @@ from . import llm_score
 from . import notify
 from . import ranking
 from . import score_jobs
+from .telemetry import configure_error_tracking
 
 
 def main():
+    configure_error_tracking()
+
     if len(sys.argv) < 2:
         print("Usage: python -m ocaml_agent.main <command>")
         print("Commands:")

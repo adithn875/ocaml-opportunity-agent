@@ -11,6 +11,7 @@ const savedFilter = document.querySelector("#saved-filter");
 const authStatus = document.querySelector("#auth-status");
 const authForm = document.querySelector("#auth-form");
 const signUpButton = document.querySelector("#sign-up");
+const magicLinkButton = document.querySelector("#magic-link");
 const signOutButton = document.querySelector("#sign-out");
 const alerts = document.querySelector("#alerts");
 const profileSection = document.querySelector("#profile");
@@ -616,6 +617,23 @@ signUpButton.addEventListener("click", async () => {
   const password = document.querySelector("#password").value;
   const { error } = await client.auth.signUp({ email, password });
   setMessage(error ? error.message : "Check your email to confirm your account.");
+});
+
+magicLinkButton.addEventListener("click", async () => {
+  const email = document.querySelector("#email").value.trim();
+  if (!email) {
+    setMessage("Enter your email address first.");
+    return;
+  }
+  const { error } = await client.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: window.location.origin },
+  });
+  setMessage(
+    error
+      ? error.message
+      : "Check your email for a sign-in link. It may take a minute to arrive.",
+  );
 });
 
 signOutButton.addEventListener("click", async () => {
