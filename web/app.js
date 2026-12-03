@@ -449,23 +449,30 @@ async function loadTelegramSubscription() {
 
 async function connectTelegram() {
   const botUsername = config?.telegramBotUsername;
+
   if (!botUsername) {
     setMessage("Telegram delivery is not configured yet. Please try again later.");
     return;
   }
-  await client.from("telegram_link_tokens").delete().eq("user_id", user.id);
-  const { data, error } = await client
-    .from("telegram_link_tokens")
-    .insert({ user_id: user.id })
-    .select("token")
-    .single();
-  if (error) return setMessage(`Could not start Telegram linking: ${error.message}`);
+
+  const { data, error } = await client.rpc("create_telegram_link_token");
+
+  if (error) {
+    return setMessage(`Could not start Telegram linking: ${error.message}`);
+  }
+
+  if (!data) {
+    return setMessage("Could not generate a Telegram linking token.");
+  }
+
   window.open(
-    `https://t.me/${botUsername}?start=ocamljobs_${data.token}`,
+    `https://t.me/${botUsername}?start=ocamljobs_${data}`,
     "_blank",
     "noopener",
   );
-  telegramStatus.textContent = "Press Start in Telegram. Linking expires in 24 hours.";
+
+  telegramStatus.textContent =
+    "Press Start in Telegram. Linking expires in 24 hours.";
 }
 
 async function disconnectTelegram() {
