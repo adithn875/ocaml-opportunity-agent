@@ -378,25 +378,51 @@ async function markNotificationRead(id) {
 }
 
 async function enableBrowserPush() {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !config?.vapidPublicKey) {
-    pushStatus.textContent = "Browser notifications are not configured for this site yet.";
+  if (
+    !("serviceWorker" in navigator) ||
+    !("PushManager" in window) ||
+    !config?.vapidPublicKey
+  ) {
+    pushStatus.textContent =
+      "Browser notifications are not configured for this site yet.";
     return;
   }
+
   const permission = await Notification.requestPermission();
+
   if (permission !== "granted") {
-    pushStatus.textContent = "Browser notification permission was not granted.";
+    pushStatus.textContent =
+      "Browser notification permission was not granted.";
     return;
   }
-  const registration = await navigator.serviceWorker.register("service-worker.js");
-  const subscription = await registration.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: base64ToUint8Array(config.vapidPublicKey),
+
+  // Register the service worker.
+  await navigator.serviceWorker.register("/service-worker.js", {
+    scope: "/",
   });
+
+  // Wait until the service worker is active.
+  const registration = await navigator.serviceWorker.ready;
+
+  // Reuse an existing subscription if one exists.
+  const existingSubscription =
+    await registration.pushManager.getSubscription();
+
+  // Otherwise, create a new push subscription.
+  const subscription =
+    existingSubscription ||
+    (await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: base64ToUint8Array(config.vapidPublicKey),
+    }));
+
+  // Save the subscription in Supabase.
   const { error } = await client.from("web_push_subscriptions").upsert({
     endpoint: subscription.endpoint,
     user_id: user.id,
     subscription: subscription.toJSON(),
   });
+
   pushStatus.textContent = error
     ? `Could not enable browser notifications: ${error.message}`
     : "Browser notifications enabled.";
