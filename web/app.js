@@ -664,6 +664,20 @@ for (const element of [queryFilter, sourceFilter, scoreFilter, savedFilter]) {
   element.addEventListener("change", renderJobs);
 }
 
+// Refresh notifications every 30 seconds.
+setInterval(() => {
+  if (user && !document.hidden) {
+    void loadNotifications();
+  }
+}, 30_000);
+
+// Refresh when the user returns to the tab.
+document.addEventListener("visibilitychange", () => {
+  if (user && !document.hidden) {
+    void loadNotifications();
+  }
+});
+
 if (!config?.supabaseUrl || !config?.supabasePublishableKey) {
   authForm.hidden = true;
   setMessage("Configure web/config.js with Supabase project values to load jobs.");
