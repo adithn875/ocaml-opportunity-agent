@@ -13,22 +13,7 @@
         <a class="wordmark" href="#top" aria-label="OCaml Jobs home">OCaml Jobs</a>
         <nav aria-label="Site links">
           <a href="#jobs">Opportunities</a>
-          <a href="#notifications">Updates</a>
-          <a href="#submission">Submit a role</a>
         </nav>
-        <div class="auth-panel">
-          <p id="auth-status">Not signed in</p>
-          <form id="auth-form" class="auth-form">
-            <label class="visually-hidden" for="email">Email</label>
-            <input id="email" type="email" autocomplete="email" placeholder="Email" required />
-            <label class="visually-hidden" for="password">Password</label>
-            <input id="password" type="password" autocomplete="current-password" placeholder="Password" required />
-            <button type="submit">Sign in</button>
-            <button id="sign-up" type="button" class="quiet-button">Create account</button>
-            <button id="magic-link" type="button" class="quiet-button">Email me a sign-in link</button>
-          </form>
-          <button id="sign-out" type="button" class="quiet-button" hidden>Sign out</button>
-        </div>
       </div>
     </header>
 
@@ -43,7 +28,7 @@
         </p>
         <p class="community-note">
           Maintained from community posts, employer pages, and research opportunities.
-          Sign in to save roles, tune your matching profile, or submit an opening.
+          Every listing links directly to its original source.
         </p>
       </section>
 
@@ -60,10 +45,6 @@
           <span>Minimum match</span>
           <input id="score-filter" type="number" min="0" max="100" value="0" />
         </label>
-        <label class="saved-filter">
-          <input id="saved-filter" type="checkbox" />
-          Saved roles only
-        </label>
       </section>
 
       <div class="feed-heading">
@@ -72,109 +53,6 @@
       </div>
       <section id="jobs" aria-live="polite"></section>
 
-      <section id="notifications" class="account-section" hidden>
-        <p class="section-kicker">Your updates</p>
-        <h2>New roles matched to your profile</h2>
-        <p id="notification-summary">No unread updates.</p>
-        <div id="notification-list"></div>
-        <div class="push-controls">
-          <button id="enable-push" type="button">Enable browser notifications</button>
-          <p id="push-status">Browser notifications are optional.</p>
-        </div>
-      </section>
-
-      <section id="profile" class="account-section" hidden>
-        <p class="section-kicker">Personal matching</p>
-        <h2>Tell the index what matters to you</h2>
-        <form id="profile-form">
-          <label>
-            Skills, separated by commas
-            <input id="profile-skills" placeholder="OCaml, compiler, formal methods" />
-          </label>
-          <label>
-            Preferred locations, separated by commas
-            <input id="profile-locations" placeholder="Remote, Paris, London" />
-          </label>
-          <label>
-            Work preference
-            <select id="profile-remote">
-              <option value="any">Any</option>
-              <option value="remote">Remote</option>
-              <option value="onsite">On-site</option>
-            </select>
-          </label>
-          <label>
-            Personal minimum score
-            <input id="profile-score" type="number" min="0" max="100" value="0" />
-          </label>
-          <button type="submit">Save profile</button>
-        </form>
-      </section>
-
-      <section id="alerts" class="account-section" hidden>
-        <p class="section-kicker">Alerts</p>
-        <h2>Get only the roles worth your attention</h2>
-        <form id="alert-form">
-          <label>
-            Minimum score
-            <input id="alert-score" type="number" min="0" max="100" value="0" />
-          </label>
-          <label>
-            Frequency
-            <select id="alert-frequency">
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-            </select>
-          </label>
-          <button type="submit">Save preferences</button>
-        </form>
-        <div class="telegram-alerts">
-          <h3>Telegram delivery</h3>
-          <p id="telegram-status">Connect Telegram to receive new matched roles.</p>
-          <button id="connect-telegram" type="button">Connect Telegram</button>
-          <button id="disconnect-telegram" type="button" class="quiet-button" hidden>Disconnect</button>
-        </div>
-      </section>
-
-      <section id="submission" class="account-section" hidden>
-        <p class="section-kicker">Community contribution</p>
-        <h2>Submit an employer opportunity</h2>
-        <p>Every submission is reviewed before it appears in the public index.</p>
-        <form id="submission-form">
-          <label>
-            Role title
-            <input id="submission-title" required />
-          </label>
-          <label>
-            Company
-            <input id="submission-company" required />
-          </label>
-          <label>
-            Application URL
-            <input id="submission-url" type="url" required />
-          </label>
-          <label>
-            Location
-            <input id="submission-location" />
-          </label>
-          <label class="wide-field">
-            Description
-            <textarea id="submission-description" rows="4"></textarea>
-          </label>
-          <button type="submit">Submit for review</button>
-        </form>
-      </section>
-
-      <section id="admin" class="account-section" hidden>
-        <p class="section-kicker">Administration</p>
-        <h2>Review queue and source health</h2>
-        <h3>Pending employer submissions</h3>
-        <div id="pending-submissions"></div>
-        <h3>Source health</h3>
-        <div id="source-health"></div>
-        <h3>Community reports</h3>
-        <div id="job-reports"></div>
-      </section>
     </main>
 
     <footer>
@@ -182,6 +60,7 @@
       <span>Roles are linked to their original source.</span>
       <a href="privacy.html">Privacy</a>
       <a href="https://github.com/adithn875/ocaml-opportunity-agent/issues">Report a problem</a>
+      <a href="admin.html">Administrator sign in</a>
     </footer>
 
     <script src="config.js"></script>
