@@ -163,22 +163,21 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the project dependencies using the dependency configuration included in the repository. For example, if the project is configured for editable installation:
+Install the dependencies declared by the repository:
 
 ```bash
-pip install -e .
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
-
-If the repository specifies a different installation command or dependency file, follow that configuration.
 
 ### 3. Build the OCaml scorer
 
 From the repository root:
 
 ```bash
-cd ocaml-scoring
+cd ocaml-scoring/ocaml_scoring
 dune build
-cd ..
+cd ../..
 ```
 
 Make sure the OCaml build succeeds before running the full pipeline.
@@ -222,15 +221,6 @@ Replace the example API key with your actual credential. Keep credentials privat
 OmniRoute must be running and reachable at the configured address. If you use another provider, configure the corresponding environment variables supported by the implementation.
 
 Configure Telegram credentials separately if you want to enable notifications.
-export OMNIROUTE_API_KEY="your-api-key"
-export LLM_MODEL="auto/best-reasoning"
-```
-
-Replace the example API key with your actual credential. Keep credentials private and never commit secrets to Git.
-
-OmniRoute must be running and reachable at the configured address. If you use another provider, configure the corresponding environment variables supported by the implementation.
-
-Configure Telegram credentials separately if you want to enable notifications.
 
 ## Running the Agent
 
@@ -244,9 +234,10 @@ PYTHONPATH=src python -m ocaml_agent.main collect
 
 ### Upload the public job feed to Supabase
 
-After applying `supabase/migrations/001_phase_2.sql` in the Supabase SQL
-editor, set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` locally or in your
-CI secrets. Then run:
+After applying the released Supabase migrations through
+`supabase/migrations/013_secure_in_app_notifications.sql` in filename order,
+set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` locally or in your CI
+secrets. Then run:
 
 ```bash
 PYTHONPATH=src python -m ocaml_agent.supabase_sync

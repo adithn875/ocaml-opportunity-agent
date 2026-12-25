@@ -8,9 +8,11 @@ any required check fails.
 
 - [ ] Confirm the intended commit and review `git status --short`. Do not
   release unrelated local changes.
-- [ ] Review the database changes to be deployed. Migrations are applied in
-  numeric order from `supabase/migrations/001_phase_2.sql` through the latest
-  migration.
+- [ ] Review the database changes to be deployed. For the current release,
+  migrations are applied in numeric order from
+  `supabase/migrations/001_phase_2.sql` through
+  `supabase/migrations/013_secure_in_app_notifications.sql`. Do not include
+  unreviewed or uncommitted migration files.
 - [ ] Confirm that only browser-safe values are GitHub repository variables:
   `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `TELEGRAM_BOT_USERNAME`,
   `VAPID_PUBLIC_KEY`, and `VAPID_SUBJECT`.
@@ -41,8 +43,8 @@ PYTHONPATH=src ./.venv/bin/python -m ocaml_agent.supabase_sync --dry-run
 
 ## 3. Apply and verify database changes
 
-- [ ] Apply any unapplied migrations in the Supabase SQL Editor, in filename
-  order.
+- [ ] Apply only the reviewed, committed migrations for this release in the
+  Supabase SQL Editor, in filename order.
 - [ ] Verify RLS remains enabled on all user-owned tables.
 - [ ] As an authenticated non-admin test user, verify the user can access only
   their own profile, saved jobs, reports, alert preferences, subscriptions, and

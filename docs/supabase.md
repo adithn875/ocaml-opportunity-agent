@@ -4,11 +4,10 @@ This project uses Supabase's free PostgreSQL database, Data API, and Auth for
 the Phase 2 web application.
 
 1. Create a free Supabase project.
-2. In the SQL Editor, run `supabase/migrations/001_phase_2.sql`, then
-   `supabase/migrations/002_phase_3.sql`, `supabase/migrations/003_phase_4.sql`,
-   `supabase/migrations/004_repair_existing_jobs_schema.sql`, and
-   `supabase/migrations/005_telegram_user_alerts.sql`, and
-   `supabase/migrations/006_in_app_notifications.sql`.
+2. In the SQL Editor, apply the released migrations in filename order, from
+   `supabase/migrations/001_phase_2.sql` through
+   `supabase/migrations/013_secure_in_app_notifications.sql`. Do not apply an
+   unreviewed or uncommitted migration as part of this release.
 3. Copy the project URL and publishable (or legacy anon) key into
    `web/config.js`. Those values are safe to expose in the browser because the
    migration enables Row Level Security.

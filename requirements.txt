@@ -13,3 +13,6 @@ sentry-sdk
 
 # RSS feed parsing
 feedparser
+
+# Direct HTTP client used by the Agent Search adapter
+requests
