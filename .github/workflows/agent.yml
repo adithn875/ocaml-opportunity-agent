@@ -92,9 +92,13 @@ jobs:
           PYTHONPATH=src python -m ocaml_agent.main score
 
       - name: Calculate final rankings
+        id: rank
         run: |
           source .venv/bin/activate
           PYTHONPATH=src python -m ocaml_agent.main rank --write
+
+      - name: Save collected and scored jobs
+        run: scripts/save_state.sh
 
       - name: Sync jobs to Supabase
         if: ${{ env.SUPABASE_URL != '' && env.SUPABASE_SERVICE_ROLE_KEY != '' }}
@@ -136,18 +140,10 @@ jobs:
           source .venv/bin/activate
           PYTHONPATH=src python -m ocaml_agent.main notify
 
-      - name: Update private state repo
-        env:
-          STATE_REPO_PAT: ${{ secrets.OCAML_AGENT_STATE_PAT }}
-        run: |
-          cp data/agent.db state-repo/agent.db
-          cd state-repo
-          git config user.name "OCaml Agent"
-          git config user.email "agent@ocaml-opportunity.local"
-          git add agent.db
-          git commit -m "Update agent.db from GitHub Actions run" || echo "No changes to commit"
-          git push
-          cd ../
+      # Runs after a failed sync or digest too, so delivery state is kept.
+      - name: Save final database
+        if: ${{ !cancelled() && steps.rank.outcome == 'success' }}
+        run: scripts/save_state.sh
 
       - name: Notify on failure
         if: failure()
