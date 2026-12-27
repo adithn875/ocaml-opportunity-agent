@@ -78,6 +78,11 @@ jobs:
           source .venv/bin/activate
           PYTHONPATH=src python -m ocaml_agent.main collect
 
+      - name: Run deterministic scoring
+        run: |
+          source .venv/bin/activate
+          PYTHONPATH=src python -m ocaml_agent.main deterministic-score
+
       - name: Run candidate filtering and LLM scoring
         env:
           LLM_PROVIDER: groq
