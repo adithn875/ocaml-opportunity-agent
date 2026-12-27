@@ -61,6 +61,7 @@ Give a technical relevance score from 0 to 100.
 0 = not meaningfully relevant to an OCaml-focused engineer.
 
 Score the work itself, not the employer. A company that uses OCaml does not make every job there relevant.
+Work on compilers, programming languages, formal methods, proof tools or program analysis is fully relevant, even if the listing does not mention OCaml.
 
 Example of relevant work: a software engineer who writes OCaml every day, or who works on a compiler, a proof assistant or a program analysis tool. Score it high, at any employer.
 Example of work that is not relevant: a trader, or a Linux or network engineer, at a company whose software is written in OCaml. Score it low, unless the description says the person writes OCaml.
@@ -101,7 +102,8 @@ Return ONLY valid JSON:
             {"role": "user", "content": prompt},
         ],
         "temperature": 0,
-        "max_tokens": 500,
+        # The model's hidden reasoning counts towards this limit.
+        "max_tokens": 1500,
     }
 
 
