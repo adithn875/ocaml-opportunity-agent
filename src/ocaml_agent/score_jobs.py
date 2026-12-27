@@ -15,15 +15,11 @@ OCAML_SCORER = (
 
 
 def score_job(job):
-    description = job["description"] or ""
-
+    # The scorer reads one line per field, so a line break inside a field
+    # would cut it short and shift every later field.
     input_data = "\n".join(
-        [
-            job["title"] or "",
-            job["company"] or "",
-            job["location"] or "",
-            description,
-        ]
+        " ".join((job[field] or "").split())
+        for field in ("title", "company", "location", "description")
     ) + "\n"
 
     result = subprocess.run(

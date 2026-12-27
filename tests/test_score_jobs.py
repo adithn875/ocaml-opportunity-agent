@@ -38,6 +38,31 @@ class ScoreJobsTests(unittest.TestCase):
         self.assertEqual(score, 70)
         self.assertIn("--json", mock_run.call_args.args[0])
 
+    def test_every_description_line_reaches_the_real_scorer(self):
+        score = score_job(
+            {
+                "title": "Software Engineer",
+                "company": "Example Company",
+                "location": "Paris",
+                "description": "Join our team.\nWork on an OCaml compiler.",
+            }
+        )
+
+        self.assertEqual(score, 55)
+
+    def test_line_break_in_title_does_not_shift_other_fields(self):
+        job = {
+            "title": "Software\r\n   Engineer",
+            "company": None,
+            "location": "Paris",
+            "description": "Work on an OCaml compiler.",
+        }
+
+        self.assertEqual(score_job(job), 55)
+        self.assertEqual(
+            score_job(job), score_job({**job, "title": "Software Engineer"})
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
