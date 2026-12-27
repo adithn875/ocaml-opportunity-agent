@@ -77,6 +77,11 @@ let test_candidates () =
   (* Additional title signal. *)
   test_candidate "OCaml Developer" 0.0 None None true;
 
+  test_candidate "Post-doc: preuves en Rocq" 0.0 None None true;
+  test_candidate "Ingénieur IA et méthodes formelles" 0.0 None None true;
+  test_candidate "Lean Manufacturing Engineer" 15.0
+    (Some "Lean production.") None false;
+
   (* Score boundaries, empty values, and stable title-signal ordering. *)
   test_candidate_details "Research Engineer" 29.0 (Some "Description") None
     false
@@ -146,6 +151,21 @@ let () =
     "Formal Methods Engineer"
     "Work on formal methods and formal verification."
     30;
+
+  test_job "Proof Engineer" "Develop Rocq libraries for proof assistants." 30;
+  test_job "Proof Engineer" "Coq, Lean, Isabelle and Agda." 60;
+  test_job "Researcher" "Theorem proving and abstract interpretation." 30;
+  test_job "Researcher" "Program analysis and program verification." 30;
+  test_job "Ingénieur"
+    "Compilateurs, analyse statique, méthodes formelles, vérification formelle."
+    70;
+  test_job "Doctorant" "Assistants de preuve et assistants à la preuve." 15;
+
+  (* Whole words only, next to punctuation, line breaks and accents. *)
+  test_job "Cleaner" "Clean, leaning, coquette, opaméliorer." 0;
+  test_job "Engineer" "(OCaml)\nLean/Rocq" 60;
+  test_job "Engineer" "Cleanup, then Lean." 15;
+  test_job "Ingénieur" "Maîtrise d'un langage de programmation." 0;
 
   print_endline "All scoring tests passed!";
   test_candidates ();

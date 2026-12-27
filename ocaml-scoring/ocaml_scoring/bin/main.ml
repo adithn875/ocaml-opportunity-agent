@@ -12,6 +12,15 @@ let signal_name = function
   | Ocaml_scoring.Signal.Formal_verification -> "Formal verification"
   | Ocaml_scoring.Signal.Formal_methods -> "Formal methods"
   | Ocaml_scoring.Signal.Ocaml_ecosystem -> "OCaml ecosystem"
+  | Ocaml_scoring.Signal.Rocq -> "Rocq / Coq"
+  | Ocaml_scoring.Signal.Lean -> "Lean"
+  | Ocaml_scoring.Signal.Isabelle -> "Isabelle"
+  | Ocaml_scoring.Signal.Agda -> "Agda"
+  | Ocaml_scoring.Signal.Proof_assistants -> "Proof assistants"
+  | Ocaml_scoring.Signal.Theorem_proving -> "Theorem proving"
+  | Ocaml_scoring.Signal.Abstract_interpretation -> "Abstract interpretation"
+  | Ocaml_scoring.Signal.Program_analysis -> "Program analysis"
+  | Ocaml_scoring.Signal.Program_verification -> "Program verification"
 
 let read_line_option () =
   match read_line () with

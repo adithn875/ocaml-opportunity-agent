@@ -11,6 +11,15 @@ let weight = function
   | Signal.Formal_verification -> 15
   | Signal.Formal_methods -> 15
   | Signal.Ocaml_ecosystem -> 15
+  | Signal.Rocq -> 15
+  | Signal.Lean -> 15
+  | Signal.Isabelle -> 15
+  | Signal.Agda -> 15
+  | Signal.Proof_assistants -> 15
+  | Signal.Theorem_proving -> 15
+  | Signal.Abstract_interpretation -> 15
+  | Signal.Program_analysis -> 15
+  | Signal.Program_verification -> 15
 
 let total signals =
   List.fold_left

@@ -11,3 +11,12 @@ type t =
   | Formal_verification
   | Formal_methods
   | Ocaml_ecosystem
+  | Rocq
+  | Lean
+  | Isabelle
+  | Agda
+  | Proof_assistants
+  | Theorem_proving
+  | Abstract_interpretation
+  | Program_analysis
+  | Program_verification

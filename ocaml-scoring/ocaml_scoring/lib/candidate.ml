@@ -14,36 +14,38 @@ type decision = {
 
 let threshold = 30.0
 
-let contains text phrase =
-  let text = String.lowercase_ascii text in
-  let phrase = String.lowercase_ascii phrase in
-  try
-    ignore (Str.search_forward (Str.regexp_string phrase) text 0);
-    true
-  with Not_found -> false
-
+(* "Lean" is left out: in a title it is usually the management method. *)
 let strong_title_signals =
-  [
-    ("OCaml", "ocaml");
-    ("OxCaml", "oxcaml");
-    ("Compiler", "compiler");
-    ("Compilation", "compilation");
-    ("Dune", "dune");
-    ("opam", "opam");
-    ("Functional programming", "functional programming");
-    ("Programming languages", "programming language");
-    ("Type systems", "type system");
-    ("Static analysis", "static analysis");
-    ("Formal verification", "formal verification");
-    ("Formal methods", "formal methods");
-    ("OCaml ecosystem", "ocaml ecosystem");
-  ]
+  Signal.
+    [
+      ("OCaml", Detect.phrases Ocaml);
+      ("OxCaml", Detect.phrases OxCaml);
+      ("Compiler", Detect.phrases Compiler);
+      ("Compilation", [ "compilation" ]);
+      ("Dune", Detect.phrases Dune);
+      ("opam", Detect.phrases Opam);
+      ("Functional programming", Detect.phrases Functional_programming);
+      ("Programming languages", Detect.phrases Programming_languages);
+      ("Type systems", Detect.phrases Type_systems);
+      ("Static analysis", Detect.phrases Static_analysis);
+      ("Formal verification", Detect.phrases Formal_verification);
+      ("Formal methods", Detect.phrases Formal_methods);
+      ("OCaml ecosystem", Detect.phrases Ocaml_ecosystem);
+      ("Rocq / Coq", Detect.phrases Rocq);
+      ("Isabelle", Detect.phrases Isabelle);
+      ("Agda", Detect.phrases Agda);
+      ("Proof assistants", Detect.phrases Proof_assistants);
+      ("Theorem proving", Detect.phrases Theorem_proving);
+      ("Abstract interpretation", Detect.phrases Abstract_interpretation);
+      ("Program analysis", Detect.phrases Program_analysis);
+      ("Program verification", Detect.phrases Program_verification);
+    ]
 
 let title_signals title =
   let title = Option.value title ~default:"" in
   List.filter_map
-    (fun (name, phrase) ->
-      if contains title phrase then Some name else None)
+    (fun (name, phrases) ->
+      if List.exists (Detect.contains title) phrases then Some name else None)
     strong_title_signals
 
 let has_description = function
