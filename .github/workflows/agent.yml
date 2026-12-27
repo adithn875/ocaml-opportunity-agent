@@ -11,6 +11,9 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: read
+
 concurrency:
   group: ocaml-agent-run
   cancel-in-progress: false
@@ -21,9 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Keep the collector pointed at the same public Supabase project as the
-      # Cloudflare web deployment. The service-role key remains a secret.
+      # Cloudflare web deployment. The service-role key is a secret and is given
+      # only to the steps that need it, never to package installation.
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
       SENTRY_ENVIRONMENT: production
 
@@ -101,7 +104,10 @@ jobs:
         run: scripts/save_state.sh
 
       - name: Sync jobs to Supabase
-        if: ${{ env.SUPABASE_URL != '' && env.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        # A step cannot see its own env here, so a missing key fails in the script.
+        if: ${{ vars.SUPABASE_URL != '' }}
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           source .venv/bin/activate
           set +e
@@ -116,6 +122,7 @@ jobs:
       - name: Create inbox notifications and send Web Push
         continue-on-error: true
         env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
         run: |
@@ -126,6 +133,7 @@ jobs:
         if: ${{ inputs.send_telegram_test != true }}
         continue-on-error: true
         env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           source .venv/bin/activate
@@ -145,14 +153,26 @@ jobs:
         if: ${{ !cancelled() && steps.rank.outcome == 'success' }}
         run: scripts/save_state.sh
 
+      # Uses curl because .venv may not exist yet when an early step fails. The
+      # token goes in through stdin so it never appears in the command line or log.
       - name: Notify on failure
         if: failure()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          source .venv/bin/activate
-          PYTHONPATH=src python -c 'from pathlib import Path; from ocaml_agent.telegram import send_message; details = Path("sync-failure.txt").read_text() if Path("sync-failure.txt").exists() else "A pipeline step failed before Supabase sync."; send_message("🚨 OCaml Opportunity Agent failed\n\n" + details[-3000:] + "\n\nLogs: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}")' || true
+          if [ -f sync-failure.txt ]; then
+            details=$(tail -c 3000 sync-failure.txt | iconv -c -f UTF-8 -t UTF-8)
+          else
+            details="A pipeline step failed. Supabase sync did not report an error."
+          fi
+          text=$(printf '🚨 OCaml Opportunity Agent failed\n\n%s\n\nLogs: %s' "$details" "$RUN_URL")
+          printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TELEGRAM_BOT_TOKEN" |
+            curl --config - --silent --fail --max-time 20 --output /dev/null \
+              --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+              --data-urlencode "text=$text" ||
+            echo "::warning::Could not send the Telegram failure message."
 
   telegram-test:
     if: ${{ inputs.send_telegram_test == true }}

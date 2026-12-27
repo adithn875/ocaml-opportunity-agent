@@ -1,18 +1,18 @@
 
 # Scrapling needs the "fetchers" extra for curl_cffi and related dependencies.
-scrapling[fetchers]
+scrapling[fetchers]==0.5.4
 
 # YAML configuration
-pyyaml
+pyyaml==6.0.5
 
 # Browser push notifications
-pywebpush
+pywebpush==2.5.0
 
 # Error monitoring
-sentry-sdk
+sentry-sdk==3.1.0
 
 # RSS feed parsing
-feedparser
+feedparser==6.0.14
 
 # Direct HTTP client used by the Hacker News collector and Agent Search adapter
-requests
+requests==2.34.2
