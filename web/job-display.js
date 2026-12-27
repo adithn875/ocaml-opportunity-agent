@@ -40,6 +40,14 @@ export function displayTitle(job) {
   return role.replace(/\(OCaml\)\s*$/i, "").trim() || title;
 }
 
+/** A Hacker News description without its first line, when that line is the title. */
+export function descriptionBody(job) {
+  const description = job.description || "";
+  if (job.source !== "HN Who's Hiring") return description;
+  const [firstLine, ...rest] = description.trim().split("\n");
+  return collapseWhitespace(firstLine) === collapseWhitespace(job.title) ? rest.join("\n") : description;
+}
+
 export function companyLabel(job) {
   return collapseWhitespace(job.company) || `Posted on ${sourceName(job.source)}`;
 }

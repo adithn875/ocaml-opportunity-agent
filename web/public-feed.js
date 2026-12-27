@@ -1,6 +1,6 @@
 import { externalHttpUrl } from "./external-url.js";
 import {
-  companyLabel, displayTitle, expandLocation, fold, groupKey, htmlToText as parseHtml,
+  companyLabel, descriptionBody, displayTitle, expandLocation, fold, groupKey, htmlToText as parseHtml,
   jobType, linkLabel, sourceName, summarize,
 } from "./job-display.js";
 import { dateLabel, formatDate, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
@@ -63,6 +63,7 @@ export function createPublicJobFeed({
       title,
       location,
       text,
+      summary: htmlToText(descriptionBody(job)),
       type,
       url: externalHttpUrl(job.source_url),
       source: sourceName(job.source),
@@ -152,7 +153,7 @@ export function createPublicJobFeed({
     const title = element("h2", "", first.title);
     title.tabIndex = -1;
     const locations = [...new Set(group.map(({ location }) => location).filter(Boolean))];
-    const text = group.find((listing) => listing.text)?.text;
+    const summary = group.find((listing) => listing.summary)?.summary;
     const tags = element("div", "job-tags");
     for (const tag of [...new Set(group.flatMap((listing) => listing.tags))].slice(0, MAX_TAGS)) {
       tags.append(element("span", "", tag));
@@ -164,7 +165,7 @@ export function createPublicJobFeed({
       element("p", "job-company", companyLabel(first.job)),
       title,
       element("p", "job-meta", [locations.join("; "), first.type].filter(Boolean).join(" · ")),
-      element("p", "job-summary", text ? summarize(text) : NO_DESCRIPTION),
+      element("p", "job-summary", summary ? summarize(summary) : NO_DESCRIPTION),
       tags,
       dates,
       createLinks(group),

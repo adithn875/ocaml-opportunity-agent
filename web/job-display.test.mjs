@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  collapseWhitespace, companyLabel, displayTitle, expandLocation, groupKey, htmlToText, jobType, linkLabel, summarize,
+  collapseWhitespace, companyLabel, descriptionBody, displayTitle, expandLocation, groupKey, htmlToText, jobType, linkLabel, summarize,
 } from "./job-display.js";
 
 test("job types follow the documented order", () => {
@@ -83,6 +83,18 @@ test("Hacker News titles show only the role", () => {
   assert.equal(title(real, null), real);
   assert.equal(title("Seeing Systems | "), "Seeing Systems |");
   assert.equal(title(real, "Seeing Systems", "Jane Street"), real);
+});
+
+test("a Hacker News description drops its first line only when it is the title", () => {
+  const title = "Seeing Systems | Software Engineering Intern (OCaml) | London, UK | ONSITE | £2,500-£3,000/month";
+  const body = (description, changes = {}) => descriptionBody({ source: "HN Who's Hiring", title, description, ...changes });
+  const rest = "We build autonomous drones.\nMost of our code is OCaml.";
+  assert.equal(body(`${title}\n${rest}`), rest);
+  assert.equal(body(rest), rest);
+  // A stored title cut at 150 characters is not the whole line.
+  assert.equal(body(`${title} and more\n${rest}`), `${title} and more\n${rest}`);
+  assert.equal(body(`${title}\n${rest}`, { source: "Jane Street" }), `${title}\n${rest}`);
+  assert.equal(body(null), "");
 });
 
 test("grouping compares company and normalised title", () => {

@@ -230,6 +230,7 @@ test("the same role on Hacker News and OCaml.org is one card with both links", a
       job(1, {
         company, source: "HN Who's Hiring", posted_date: "2026-12-02T06:44:35Z",
         title: "Seeing Systems | Software Engineering Intern (OCaml) | London, UK | ONSITE | £2,500-£3,000/month",
+        description: "Seeing Systems | Software Engineering Intern (OCaml) | London, UK | ONSITE | £2,500-£3,000/month\nWe build autonomous drones.",
         source_url: "https://news.ycombinator.com/item?id=50725947",
       }),
       job(2, {
@@ -242,6 +243,7 @@ test("the same role on Hacker News and OCaml.org is one card with both links", a
   assert.deepEqual(harness.titles(), ["Software Engineering Intern"]);
   const [card] = harness.cards();
   assert.equal(card.children[2].textContent, "London, United Kingdom · Internship");
+  assert.equal(card.children[3].textContent, "We build autonomous drones.");
   assert.deepEqual(card.all("a").map(({ href }) => href), [
     "https://news.ycombinator.com/item?id=50725947", "https://example.test/jobs/2",
   ]);
