@@ -148,6 +148,15 @@ Return ONLY valid JSON:
     )
 
 
+def rejection_reason(job):
+    """Return why a job is not sent to the LLM, or None if it is eligible."""
+    if (job["source"] or "").startswith("agent-search:"):
+        return "forum post from the retired Agent Search source"
+
+    decision = decide(dict(job))
+    return None if decision.accepted else decision.reason
+
+
 def main():
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
@@ -162,7 +171,7 @@ def main():
             """
         ).fetchall()
 
-        jobs = [job for job in rows if decide(dict(job)).accepted]
+        jobs = [job for job in rows if rejection_reason(job) is None]
         parser = argparse.ArgumentParser(description="Score eligible OCaml opportunities.")
         parser.add_argument(
             "--dry-run",

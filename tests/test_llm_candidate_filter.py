@@ -44,6 +44,15 @@ class LlmCandidateFilterTests(unittest.TestCase):
                     [
                         (1, "[ANN] OCaml release", None, None, "Announcement", 100, None),
                         (2, "OCaml Engineer", None, None, "Build compilers", 0, None),
+                        (
+                            3,
+                            "Offering One-on-One OCaml Tutoring",
+                            None,
+                            None,
+                            "Learn OCaml",
+                            30,
+                            "agent-search:rss",
+                        ),
                     ],
                 )
                 connection.commit()
