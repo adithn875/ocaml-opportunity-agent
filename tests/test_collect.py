@@ -7,6 +7,18 @@ from unittest.mock import patch
 from ocaml_agent import collect, db
 
 
+class CollectorListTests(unittest.TestCase):
+    @patch.object(collect, "record_run")
+    @patch.object(collect, "database_count", return_value=0)
+    @patch.object(collect, "run_collector", return_value=True)
+    def test_agent_search_is_not_collected(self, run_collector, *_):
+        collect.main()
+
+        names = [call.args[0] for call in run_collector.call_args_list]
+        self.assertIn("Jane Street", names)
+        self.assertNotIn("Agent Search", names)
+
+
 class CollectorRunTests(unittest.TestCase):
     def test_timeout_stops_a_slow_collector(self):
         with self.assertRaisesRegex(collect.CollectorTimeoutError, "time limit"):

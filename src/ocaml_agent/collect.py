@@ -14,7 +14,6 @@ from . import inria_collector
 from . import tezos_collector
 from . import trustinsoft_collector
 from . import framac_collector
-from . import agent_search_adapter
 from . import fp_launchpad_collector
 
 
@@ -161,7 +160,6 @@ def main():
         )),
 
         ("FP Launchpad", fp_launchpad_collector.main),
-        ("Agent Search", agent_search_adapter.main),
     ]
 
     results = []

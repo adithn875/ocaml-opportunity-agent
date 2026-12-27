@@ -1,6 +1,9 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
+from ocaml_agent import db, jane_street_collector
 from ocaml_agent.jane_street_collector import discover_jobs, is_ocaml_job
 
 
@@ -193,6 +196,100 @@ class JaneStreetDiscoveryTests(unittest.TestCase):
         active_jobs = discover_jobs()
 
         self.assertEqual([record["id"] for record in active_jobs], [1])
+
+
+class JaneStreetRefreshTests(unittest.TestCase):
+    OLD = "2026-10-01 00:00:00"
+    POSITION_URL = "https://www.janestreet.com/join-jane-street/position/{}/"
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.database_path = Path(directory.name) / "agent.db"
+
+        for target, replacement in (
+            ("DB_PATH", self.database_path),
+            ("fetch_position", lambda url: None),
+        ):
+            patcher = patch.object(jane_street_collector, target, replacement)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+        # 10 is stored and open, 100 is stored and closed. Neither passes the
+        # OCaml filter. The last row shares an ID but has another source.
+        self.store(self.POSITION_URL.format(10), "Jane Street")
+        self.store(self.POSITION_URL.format(100), "Jane Street")
+        self.store("https://example.com/position/10/", "Other")
+
+    def store(self, url, source):
+        connection = db.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO seen_items (
+                canonical_url, title, source, description, score, llm_score,
+                final_score, first_seen, last_seen
+            )
+            VALUES (?, 'Network Engineer', ?, 'Stored text', 61, 42, 55, ?, ?)
+            """,
+            (url, source, self.OLD, self.OLD),
+        )
+        connection.commit()
+        connection.close()
+
+    def rows(self):
+        connection = db.connect(self.database_path)
+        connection.row_factory = db.sqlite3.Row
+        rows = [
+            dict(row)
+            for row in connection.execute("SELECT * FROM seen_items ORDER BY id")
+        ]
+        connection.close()
+        return rows
+
+    def collect(self, *responses):
+        with patch.object(
+            jane_street_collector, "fetch_json", side_effect=responses
+        ):
+            return jane_street_collector.collect_ocaml_jobs()
+
+    def test_only_open_jane_street_roles_are_refreshed(self):
+        before = self.rows()
+
+        # 11 is open but neither stored nor OCaml-related.
+        network = "Network Engineer"
+        collected = self.collect(
+            [job(network, id=10), job(network, id=11), job(network, id=100)],
+            [10, 11],
+        )
+
+        after = self.rows()
+        self.assertEqual(collected, [])
+        self.assertEqual(len(after), len(before))
+        self.assertGreater(after[0]["last_seen"], self.OLD)
+        self.assertEqual(after[1]["last_seen"], self.OLD)
+        self.assertEqual(after[2]["last_seen"], self.OLD)
+
+    def test_refresh_changes_only_last_seen(self):
+        before = self.rows()[0]
+
+        self.collect([job("Network Engineer", id=10)], [10])
+
+        after = self.rows()[0]
+        self.assertNotEqual(after.pop("last_seen"), before.pop("last_seen"))
+        self.assertEqual(after, before)
+
+    def test_failed_or_empty_discovery_refreshes_nothing(self):
+        before = self.rows()
+        active = [job("Network Engineer", id=10)]
+
+        for responses in ((None, [10]), (active, None), ([], []), (active, [])):
+            with self.subTest(responses=responses):
+                self.collect(*responses)
+                self.assertEqual(self.rows(), before)
+
+        with self.assertRaises(OSError):
+            self.collect(OSError("network down"))
+        self.assertEqual(self.rows(), before)
 
 
 if __name__ == "__main__":

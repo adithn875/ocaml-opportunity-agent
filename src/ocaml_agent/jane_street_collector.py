@@ -279,9 +279,44 @@ def fetch_position(url):
     }
 
 
+def refresh_active_jobs(active_jobs):
+    """Mark stored roles that Jane Street still lists as seen now.
+
+    This covers every active position, including roles that no longer pass
+    is_ocaml_job(). It never inserts rows or changes any other column.
+    """
+    active_ids = {str(job.get("id")) for job in active_jobs}
+
+    if not active_ids:
+        return
+
+    con = sqlite3.connect(DB_PATH)
+
+    stored = con.execute(
+        "SELECT id, canonical_url FROM seen_items WHERE source = 'Jane Street'"
+    ).fetchall()
+
+    open_rows = [
+        (row_id,)
+        for row_id, url in stored
+        if (match := re.search(r"/position/(\d+)", url))
+        and match.group(1) in active_ids
+    ]
+
+    con.executemany(
+        "UPDATE seen_items SET last_seen = CURRENT_TIMESTAMP WHERE id = ?",
+        open_rows,
+    )
+    con.commit()
+    con.close()
+
+    print(f"STORED ROLES STILL LISTED: {len(open_rows)}")
+
+
 def collect_ocaml_jobs():
     """Discover, filter, and parse OCaml-related Jane Street jobs."""
     active_jobs = discover_jobs()
+    refresh_active_jobs(active_jobs)
 
     ocaml_jobs = [
         job
