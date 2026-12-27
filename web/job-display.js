@@ -31,6 +31,15 @@ export function sourceName(source) {
   return SOURCE_NAMES[source] || source || "";
 }
 
+/** Hacker News titles are a whole first line: "Company | Role | Place | …". */
+export function displayTitle(job) {
+  const title = collapseWhitespace(job.title);
+  if (job.source !== "HN Who's Hiring") return title;
+  const [company, role] = title.split("|");
+  if (!role?.trim() || fold(company) !== fold(job.company)) return title;
+  return role.replace(/\(OCaml\)\s*$/i, "").trim() || title;
+}
+
 export function companyLabel(job) {
   return collapseWhitespace(job.company) || `Posted on ${sourceName(job.source)}`;
 }
@@ -77,5 +86,5 @@ export function linkLabel(job, url) {
 export function groupKey(job) {
   const company = fold(job.company);
   if (!company) return `job:${job.id}`;
-  return `${company}|${fold(job.title).replace(/&/g, "and")}`;
+  return `${company}|${fold(displayTitle(job)).replace(/&/g, "and")}`;
 }

@@ -1,6 +1,6 @@
 import { externalHttpUrl } from "./external-url.js";
 import {
-  collapseWhitespace, companyLabel, expandLocation, fold, groupKey, htmlToText as parseHtml,
+  companyLabel, displayTitle, expandLocation, fold, groupKey, htmlToText as parseHtml,
   jobType, linkLabel, sourceName, summarize,
 } from "./job-display.js";
 import { dateLabel, formatDate, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
@@ -54,7 +54,7 @@ export function createPublicJobFeed({
   }
 
   function prepare(job) {
-    const title = collapseWhitespace(job.title);
+    const title = displayTitle(job);
     const location = expandLocation(job.location);
     const text = htmlToText(job.description);
     const type = jobType(job);
@@ -70,8 +70,8 @@ export function createPublicJobFeed({
       current: isCurrent(job, now()),
       time: listingDate(job)?.valueOf() ?? 0,
       score: Number(job.final_score) || 0,
-      searchText: fold([title, job.company, text, job.location, location, type, ...(job.tags || [])].join(" ")),
-      placeText: fold([title, job.location, location].join(" ")),
+      searchText: fold([job.title, job.company, text, job.location, location, type, ...(job.tags || [])].join(" ")),
+      placeText: fold([job.title, job.location, location].join(" ")),
     };
   }
 

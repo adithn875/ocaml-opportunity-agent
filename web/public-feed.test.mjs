@@ -223,6 +223,32 @@ test("offices of one role share a card that keeps every link", async () => {
   assert.equal(harness.cards()[1].all("a")[0].href, "https://example.test/jobs/4");
 });
 
+test("the same role on Hacker News and OCaml.org is one card with both links", async () => {
+  const company = "Seeing Systems";
+  const harness = createHarness({
+    rows: [
+      job(1, {
+        company, source: "HN Who's Hiring", posted_date: "2026-12-02T06:44:35Z",
+        title: "Seeing Systems | Software Engineering Intern (OCaml) | London, UK | ONSITE | £2,500-£3,000/month",
+        source_url: "https://news.ycombinator.com/item?id=50725947",
+      }),
+      job(2, {
+        company, source: "OCaml.org jobs", posted_date: "2026-12-02", description: null,
+        title: "Software Engineering Intern", location: "London, United Kingdom",
+      }),
+    ],
+  });
+  await harness.feed.loadJobs();
+  assert.deepEqual(harness.titles(), ["Software Engineering Intern"]);
+  const [card] = harness.cards();
+  assert.equal(card.children[2].textContent, "London, United Kingdom · Internship");
+  assert.deepEqual(card.all("a").map(({ href }) => href), [
+    "https://news.ycombinator.com/item?id=50725947", "https://example.test/jobs/2",
+  ]);
+  harness.set("locationFilter", "london, uk");
+  assert.equal(harness.cards().length, 1);
+});
+
 test("newest and most relevant orders", async () => {
   const harness = createHarness({
     rows: [

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  collapseWhitespace, companyLabel, expandLocation, groupKey, htmlToText, jobType, linkLabel, summarize,
+  collapseWhitespace, companyLabel, displayTitle, expandLocation, groupKey, htmlToText, jobType, linkLabel, summarize,
 } from "./job-display.js";
 
 test("job types follow the documented order", () => {
@@ -72,6 +72,17 @@ test("labels use readable names and the real link destination", () => {
   assert.equal(linkLabel({ company: null }, "https://discuss.ocaml.org/t/1"), "View on OCaml Discuss");
   assert.equal(linkLabel({ company: "Seeing Systems" }, "https://news.ycombinator.com/item?id=1"), "View on Hacker News");
   assert.equal(linkLabel({ company: null }, "https://www.tarides.com/jobs"), "View at tarides.com");
+});
+
+test("Hacker News titles show only the role", () => {
+  const title = (value, company = "Seeing Systems", source = "HN Who's Hiring") => displayTitle({ title: value, company, source });
+  const real = "Seeing Systems | Software Engineering Intern (OCaml) | London, UK | ONSITE | £2,500-£3,000/month";
+  assert.equal(title(real), "Software Engineering Intern");
+  assert.equal(title("We hire OCaml engineers"), "We hire OCaml engineers");
+  assert.equal(title(real, "Another Company"), real);
+  assert.equal(title(real, null), real);
+  assert.equal(title("Seeing Systems | "), "Seeing Systems |");
+  assert.equal(title(real, "Seeing Systems", "Jane Street"), real);
 });
 
 test("grouping compares company and normalised title", () => {
