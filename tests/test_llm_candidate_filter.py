@@ -7,7 +7,70 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from ocaml_agent import llm_score
+from ocaml_agent import db, llm_score
+
+
+SCORES = (90, 80, "Target", "OCaml", "Suitable")
+
+
+class LlmSummaryTests(unittest.TestCase):
+    ELIGIBLE = ("OCaml Engineer", 0, "Build compilers")
+    REJECTED = (
+        ("Web Developer", 15, "Build sites"),
+        ("Data Engineer", 25, "Build pipelines"),
+        ("Accountant", 0, "Keep books"),
+    )
+
+    def run_scoring(self, jobs, **score_job):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "agent.db"
+            with db.connect(database_path) as connection:
+                connection.executemany(
+                    """
+                    INSERT INTO seen_items (canonical_url, title, score, description)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    [(f"https://example.com/{i}", *job) for i, job in enumerate(jobs)],
+                )
+
+            output = io.StringIO()
+            with (
+                patch.object(llm_score, "DB_PATH", database_path),
+                patch.object(llm_score, "score_job", **score_job),
+                patch.object(sys, "argv", ["llm_score.py"]),
+                redirect_stdout(output),
+            ):
+                llm_score.main()
+        return output.getvalue()
+
+    def test_summary_counts_jobs_and_groups_reasons(self):
+        output = self.run_scoring(
+            [self.ELIGIBLE, self.ELIGIBLE, *self.REJECTED],
+            side_effect=[SCORES, OSError("offline")],
+        )
+
+        for line in (
+            "Unscored: 5",
+            "Eligible: 2",
+            "Scored: 1",
+            "Failed: 1",
+            "Rejected: 2 - score N is below the 30-point threshold "
+            "without an explicit title signal",
+            "Rejected: 1 - no deterministic OCaml-relevance evidence",
+        ):
+            self.assertIn(line + "\n", output)
+        self.assertNotIn("::warning::", output)
+
+    def test_warns_when_every_eligible_job_fails(self):
+        output = self.run_scoring([self.ELIGIBLE], side_effect=OSError("offline"))
+
+        self.assertIn("\n::warning::LLM scoring failed for all 1", output)
+
+    def test_no_eligible_jobs_is_not_a_warning(self):
+        output = self.run_scoring(self.REJECTED, return_value=SCORES)
+
+        self.assertIn("Eligible: 0\n", output)
+        self.assertNotIn("::warning::", output)
 
 
 class LlmCandidateFilterTests(unittest.TestCase):

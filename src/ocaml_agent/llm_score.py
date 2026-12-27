@@ -3,10 +3,12 @@
 import argparse
 import json
 import os
+import re
 import sqlite3
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 from .candidates import decide
@@ -171,7 +173,16 @@ def main():
             """
         ).fetchall()
 
-        jobs = [job for job in rows if rejection_reason(job) is None]
+        jobs = []
+        rejected = Counter()
+        for job in rows:
+            reason = rejection_reason(job)
+            if reason is None:
+                jobs.append(job)
+            else:
+                # "score 15 is below..." and "score 25 is below..." are one reason.
+                rejected[re.sub(r"\bscore [\d.]+", "score N", reason)] += 1
+
         parser = argparse.ArgumentParser(description="Score eligible OCaml opportunities.")
         parser.add_argument(
             "--dry-run",
@@ -180,6 +191,11 @@ def main():
         )
         args = parser.parse_args()
 
+        print(f"Unscored: {len(rows)}")
+        print(f"Eligible: {len(jobs)}")
+        for reason, count in rejected.most_common():
+            print(f"Rejected: {count} - {reason}")
+
         print(f"LLM scoring {len(jobs)} eligible candidates...")
         if args.dry_run:
             for job in jobs:
@@ -187,6 +203,7 @@ def main():
             print("Dry run complete; no API calls or database writes performed.")
             return
 
+        scored = 0
         for job in jobs:
             try:
                 (
@@ -255,9 +272,16 @@ def main():
                 ),
             )
             connection.commit()
+            scored += 1
 
             print(f'{job["id"]}: {technical_score} / {practicality_score} - {job["title"]}')
 
+        print(f"Scored: {scored}")
+        print(f"Failed: {len(jobs) - scored}")
+        if jobs and not scored:
+            print(
+                f"::warning::LLM scoring failed for all {len(jobs)} eligible jobs."
+            )
         print("LLM scoring complete.")
 
     finally:
