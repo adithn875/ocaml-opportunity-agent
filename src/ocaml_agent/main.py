@@ -5,6 +5,7 @@ from . import collect
 from . import llm_score
 from . import notify
 from . import ranking
+from . import rescore
 from . import score_jobs
 from .telemetry import configure_error_tracking
 
@@ -19,6 +20,7 @@ def main():
         print("  deterministic-score - Score records missing deterministic scores")
         print("  score              - Run LLM scoring pipeline")
         print("  rank               - Preview missing final scores")
+        print("  rescore            - Rescore contradictory, current and newly eligible jobs")
         print("  notify             - Send Telegram notification")
         sys.exit(1)
 
@@ -34,6 +36,9 @@ def main():
     elif command == "rank":
         sys.argv = [sys.argv[0], *sys.argv[2:]]
         ranking.main()
+    elif command == "rescore":
+        sys.argv = [sys.argv[0], *sys.argv[2:]]
+        rescore.main()
     elif command == "notify":
         sys.argv = [sys.argv[0], *sys.argv[2:]]
         notify.main()
