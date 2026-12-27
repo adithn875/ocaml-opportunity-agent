@@ -14,5 +14,5 @@ sentry-sdk
 # RSS feed parsing
 feedparser
 
-# Direct HTTP client used by the Agent Search adapter
+# Direct HTTP client used by the Hacker News collector and Agent Search adapter
 requests

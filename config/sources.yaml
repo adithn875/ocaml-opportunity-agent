@@ -35,10 +35,11 @@ aggregators:
     note: "HTTP 200. Prefer the RSS feed if available."
 
   - name: HN Who's Hiring (OCaml)
-    url: "https://hnhiring.com/technologies/ocaml"
-    method: html
+    url: "https://news.ycombinator.com/submitted?id=whoishiring"
+    api: "https://hn.algolia.com/api/v1/search"
+    method: json_api
     status: verified
-    note: "HTTP 200 and robots.txt allows access."
+    note: "Public Algolia API. Only the latest thread is searched."
 
   - name: Tezos ecosystem careers
     url: "https://careers.tezos.com/companies"
