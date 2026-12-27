@@ -68,12 +68,19 @@ def is_contradictory(job):
     return abs(expected - job["final_score"]) > 0.01
 
 
+def with_current_keyword_score(row):
+    """Stored keyword scores can predate the current rules."""
+    return {**dict(row), "score": deterministic_score(row)}
+
+
 def select_jobs(connection, now):
-    """Return (reason, job) pairs. Rescored jobs no longer match any reason."""
+    """Return (reason, job) pairs, with jobs that are current on the site first.
+
+    Rescored jobs no longer match any reason.
+    """
     selected = []
     for row in connection.execute("SELECT * FROM seen_items ORDER BY id"):
-        # Stored keyword scores can predate the current rules.
-        job = {**dict(row), "score": deterministic_score(row)}
+        job = with_current_keyword_score(row)
         if is_contradictory(job):
             selected.append(("contradictory", job))
         elif job["llm_score"] is None:
@@ -83,7 +90,10 @@ def select_jobs(connection, now):
             selected.append(("current", job))
 
     order = ("contradictory", "current", "newly eligible")
-    return sorted(selected, key=lambda item: order.index(item[0]))
+    return sorted(
+        selected,
+        key=lambda item: (not is_current(item[1], now), order.index(item[0])),
+    )
 
 
 def retry_after_seconds(error):
@@ -184,6 +194,40 @@ def rescore(connection, jobs):
         print("::warning::No job was rescored.")
 
 
+def trial(connection, job_ids):
+    """Score a few jobs with the real LLM and print the results. Saves nothing."""
+    for job_id in job_ids:
+        job = with_current_keyword_score(
+            connection.execute(
+                "SELECT * FROM seen_items WHERE id = ?", (job_id,)
+            ).fetchone()
+        )
+        print(f'\n{label(job)} [{job["source"]}]')
+        print(
+            f'  old: relevance {job["llm_score"]}, '
+            f'practicality {job["practicality_score"]}, final {job["final_score"]}'
+        )
+        print(f'       {job["llm_reason"]}')
+        try:
+            scores = llm_score.score_job(job, complete_patiently)
+        except DailyLimitReached as limit:
+            print(f"::error::Daily limit reached ({limit}); trial incomplete.")
+            raise SystemExit(1)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(f"  new: FAILED ({error})")
+            continue
+        final_score = calculate_final_score(
+            technical_score=scores[0], practicality_score=scores[1]
+        )
+        print(
+            f"  new: relevance {scores[0]}, practicality {scores[1]}, "
+            f"final {final_score:.1f}, {scores[2]}"
+        )
+        print(f"       relevance: {scores[3]}")
+        print(f"       practicality: {scores[4]}", flush=True)
+    print("\nTrial complete; nothing was saved.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Rescore stored jobs.")
     parser.add_argument("--db", type=Path, default=DB_PATH)
@@ -192,12 +236,23 @@ def main():
         action="store_true",
         help="List the jobs without calling the LLM or writing to the database.",
     )
+    parser.add_argument(
+        "--trial",
+        type=int,
+        nargs="+",
+        metavar="ID",
+        help="Score these jobs with the LLM and print the results without saving.",
+    )
     args = parser.parse_args()
 
-    mode = "ro" if args.dry_run else "rw"
+    mode = "ro" if args.dry_run or args.trial else "rw"
     connection = sqlite3.connect(f"file:{args.db}?mode={mode}", uri=True)
     connection.row_factory = sqlite3.Row
     try:
+        if args.trial:
+            trial(connection, args.trial)
+            return
+
         jobs = select_jobs(connection, datetime.now(timezone.utc))
         for reason in ("contradictory", "current", "newly eligible"):
             print(f"{reason.capitalize()}: {sum(r == reason for r, _ in jobs)}")

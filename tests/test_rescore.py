@@ -76,6 +76,7 @@ class RescoreTests(unittest.TestCase):
 
     def test_selects_contradictory_current_and_newly_eligible_jobs(self):
         good = {"llm_score": 30, "practicality_score": 70, "final_score": 42.0}
+        contradictory = {**good, "final_score": 95.5}
         recent = "2026-12-26 01:30:00"
         # A keyword score stored before the rules changed must not hide a job.
         self.add("Researcher", score=0, description="Rocq is a proof assistant.")
@@ -84,6 +85,8 @@ class RescoreTests(unittest.TestCase):
         self.add("No practicality", llm_score=30, final_score=42.0)
         self.add("Recent post", source="OCaml.org jobs", posted_date="2026-12-01",
                  llm_model="old", **good)
+        self.add("Current contradictory", last_seen=recent, **contradictory)
+        self.add("Current and new", last_seen=recent, description="Rocq is a proof assistant.")
         # None of these are selected.
         self.add("Old", llm_model="old", **good)
         self.add("Old post", source="OCaml Discuss Jobs", last_seen=recent,
@@ -95,10 +98,12 @@ class RescoreTests(unittest.TestCase):
         self.assertEqual(
             self.selected(),
             [
-                ("contradictory", "Contradictory"),
-                ("contradictory", "No practicality"),
+                ("contradictory", "Current contradictory"),
                 ("current", "Current"),
                 ("current", "Recent post"),
+                ("newly eligible", "Current and new"),
+                ("contradictory", "Contradictory"),
+                ("contradictory", "No practicality"),
                 ("newly eligible", "Researcher"),
             ],
         )
@@ -170,6 +175,29 @@ class RescoreTests(unittest.TestCase):
         request.assert_not_called()
         self.assertEqual(self.path.read_bytes(), before)
         self.assertIn("1: OCaml Engineer [Inria] - contradictory\n", output.getvalue())
+
+
+    def test_trial_prints_old_and_new_scores_and_changes_nothing(self):
+        self.add_contradictory("OCaml Engineer")
+        self.add_contradictory("Trader")
+        self.connection.close()
+        before = self.path.read_bytes()
+
+        with (
+            patch.object(llm_score, "score_job", side_effect=[SCORES, ValueError("not JSON")]),
+            patch("sys.argv", ["rescore", "--db", str(self.path), "--trial", "1", "2"]),
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            rescore.main()
+
+        self.assertEqual(self.path.read_bytes(), before)
+        for text in (
+            "old: relevance 30.0, practicality 70.0, final 95.5",
+            "new: relevance 90, practicality 80, final 87.0, Target",
+            "relevance: Writes OCaml",
+            "new: FAILED (not JSON)",
+        ):
+            self.assertIn(text, output.getvalue())
 
 
 class RetryAfterTests(unittest.TestCase):

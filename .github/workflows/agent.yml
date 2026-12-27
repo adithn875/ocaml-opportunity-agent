@@ -11,13 +11,14 @@ on:
         default: false
         type: boolean
       rescore:
-        description: Rescore stored jobs instead of the normal run (dry-run only lists them)
+        description: Rescore stored jobs instead of the normal run (dry-run only lists them, trial scores a few and saves nothing)
         required: false
         default: 'off'
         type: choice
         options:
           - 'off'
           - dry-run
+          - trial
           - run
 
 permissions:
@@ -29,8 +30,8 @@ concurrency:
 
 jobs:
   agent:
-    # A scheduled run has no inputs, so both conditions hold.
-    if: ${{ inputs.send_telegram_test != true && inputs.rescore != 'dry-run' && inputs.rescore != 'run' }}
+    # A scheduled run has no inputs, so rescore counts as off.
+    if: ${{ inputs.send_telegram_test != true && (inputs.rescore || 'off') == 'off' }}
     runs-on: ubuntu-latest
     env:
       # Keep the collector pointed at the same public Supabase project as the
@@ -186,7 +187,7 @@ jobs:
 
   # Never collects jobs or sends notifications.
   rescore:
-    if: ${{ inputs.rescore == 'dry-run' || inputs.rescore == 'run' }}
+    if: ${{ (inputs.rescore || 'off') != 'off' }}
     runs-on: ubuntu-latest
     env:
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -239,10 +240,17 @@ jobs:
         env:
           LLM_PROVIDER: groq
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          RESCORE_FLAGS: ${{ inputs.rescore == 'dry-run' && '--dry-run' || '' }}
+          MODE: ${{ inputs.rescore }}
         run: |
           source .venv/bin/activate
-          PYTHONPATH=src python -m ocaml_agent.main rescore $RESCORE_FLAGS
+          case "$MODE" in
+            run) set -- ;;
+            # Two traders, Compiler, Formal Methods, Software and Production
+            # Engineers, the OCamlPro R&D job and a Rocq post-doc.
+            trial) set -- --trial 76 77 51 54 86 70 31 371 ;;
+            *) set -- --dry-run ;;
+          esac
+          PYTHONPATH=src python -m ocaml_agent.main rescore "$@"
 
       # Each job is saved as it is scored, so an interrupted run is worth keeping.
       - name: Save rescored jobs
@@ -259,7 +267,7 @@ jobs:
           PYTHONPATH=src python -m ocaml_agent.supabase_sync
 
   telegram-test:
-    if: ${{ inputs.send_telegram_test == true && inputs.rescore != 'dry-run' && inputs.rescore != 'run' }}
+    if: ${{ inputs.send_telegram_test == true && (inputs.rescore || 'off') == 'off' }}
     runs-on: ubuntu-latest
     env:
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
