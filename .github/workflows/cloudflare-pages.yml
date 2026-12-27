@@ -32,6 +32,7 @@ jobs:
           test -n "$SUPABASE_URL"
           test -n "$SUPABASE_PUBLISHABLE_KEY"
           printf 'window.OPPORTUNITY_AGENT_CONFIG = {\n  supabaseUrl: "%s",\n  supabasePublishableKey: "%s",\n  telegramBotUsername: "%s",\n  vapidPublicKey: "%s",\n};\n' "$SUPABASE_URL" "$SUPABASE_PUBLISHABLE_KEY" "$TELEGRAM_BOT_USERNAME" "$VAPID_PUBLIC_KEY" > web/config.js
+          sed -i "s|SUPABASE_URL_PLACEHOLDER|$SUPABASE_URL|" web/_headers
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:

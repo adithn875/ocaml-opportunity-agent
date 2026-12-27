@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ocaml-agent.pages.dev/sitemap.xml

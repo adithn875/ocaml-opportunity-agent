@@ -1,7 +1,7 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createAdminDashboard } from "./admin-dashboard.js";
 import { externalHttpUrl } from "./external-url.js";
 
+const { createClient } = window.supabase;
 const config = window.OPPORTUNITY_AGENT_CONFIG;
 const message = document.querySelector("#message");
 const authStatus = document.querySelector("#auth-status");

@@ -1,0 +1,5 @@
+# SUPABASE_URL_PLACEHOLDER is replaced by the deploy workflow.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' SUPABASE_URL_PLACEHOLDER https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin
