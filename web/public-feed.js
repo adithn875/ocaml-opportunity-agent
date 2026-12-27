@@ -1,146 +1,321 @@
 import { externalHttpUrl } from "./external-url.js";
+import {
+  collapseWhitespace, companyLabel, expandLocation, fold, groupKey, htmlToText as parseHtml,
+  jobType, linkLabel, sourceName, summarize,
+} from "./job-display.js";
+import { dateLabel, formatDate, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
 
-export const INITIAL_PAGE_SIZE = 100;
+export const MAX_JOBS = 1000;
+export const CARDS_PER_PAGE = 20;
+export const MAX_TAGS = 4;
 export const JOB_LIST_FIELDS = [
   "id", "source_url", "title", "company", "description", "location", "source",
-  "posted_date", "last_seen_at", "deadline", "tags", "employment_type", "remote",
-  "deterministic_score", "llm_score", "final_score", "first_seen",
+  "posted_date", "last_seen_at", "tags", "employment_type", "final_score", "first_seen",
 ].join(", ");
+
+const NO_DESCRIPTION = "No description provided. See the original listing.";
+const LOAD_ERROR = "We couldn't load the jobs. Please try again.";
 
 export function createPublicJobFeed({
   client,
   elements,
-  matchJob,
   createElement = (tag) => document.createElement(tag),
   createOption = (text, value) => new Option(text, value),
-  previousVisit = () => null,
-  recordVisit = () => {},
-  now = () => performance.now(),
+  htmlToText = parseHtml,
+  now = () => Date.now(),
+  search = "",
+  onSearchChange = () => {},
+  logError = (error) => console.error("Could not load jobs:", error),
 }) {
-  const { message, jobsElement, sourceFilter, queryFilter, scoreFilter } = elements;
-  let jobs = [];
-  let newJobIds = new Set();
+  const {
+    message, jobsElement, moreButton, queryFilter, typeFilter, locationFilter,
+    topicFilter, sourceFilter, olderFilter, sortFilter,
+  } = elements;
+  // Filter controls and their names in the page address.
+  const fields = {
+    q: queryFilter, type: typeFilter, location: locationFilter,
+    topic: topicFilter, source: sourceFilter, sort: sortFilter,
+  };
+  let listings = null;
+  let visibleCards = CARDS_PER_PAGE;
 
-  function formatDate(value) {
-    if (!value) return null;
-    const date = new Date(value);
-    if (Number.isNaN(date.valueOf())) return value;
-    return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  function element(tag, className, text) {
+    const node = createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
   }
 
-  function jobScore(job) {
-    return matchJob(job, null).score;
+  function button(text, onClick) {
+    const node = element("button", "", text);
+    node.type = "button";
+    node.addEventListener("click", onClick);
+    return node;
   }
 
-  function filteredJobs() {
-    const query = queryFilter.value.trim().toLowerCase();
-    const source = sourceFilter.value;
-    const minimumScore = Number(scoreFilter.value) || 0;
-    return jobs.filter((job) => {
-      const searchable = [job.title, job.company, job.description, job.location, ...(job.tags || [])]
-        .filter(Boolean).join(" ").toLowerCase();
-      return (!query || searchable.includes(query)) && (!source || job.source === source) && jobScore(job) >= minimumScore;
-    });
-  }
-
-  function renderJobs() {
-    const matches = filteredJobs();
-    jobsElement.replaceChildren();
-    if (!matches.length) {
-      jobsElement.textContent = "No jobs match these filters.";
-      return;
-    }
-    for (const job of matches) {
-      const article = createElement("article");
-      article.className = "job-card";
-      const company = createElement("p");
-      company.className = "job-company";
-      company.textContent = job.company || job.source || "Opportunity";
-      const title = createElement("h2");
-      const url = externalHttpUrl(job.source_url);
-      if (url) {
-        const link = createElement("a");
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noreferrer";
-        link.textContent = job.title;
-        title.append(link);
-      } else {
-        title.textContent = job.title;
-      }
-      const details = createElement("p");
-      details.className = "job-meta";
-      details.textContent = [job.company, job.location, job.source].filter(Boolean).join(" · ");
-      const freshness = createElement("p");
-      freshness.className = "job-meta";
-      freshness.textContent = [
-        job.posted_date && `Posted ${formatDate(job.posted_date)}`,
-        job.last_seen_at && `Last seen ${formatDate(job.last_seen_at)}`,
-        job.deadline && `Deadline ${formatDate(job.deadline)}`,
-      ].filter(Boolean).join(" · ");
-      const tags = createElement("div");
-      tags.className = "job-tags";
-      for (const tag of [...(job.tags || []), job.employment_type, job.remote, job.source].filter(Boolean)) {
-        const tagElement = createElement("span");
-        tagElement.textContent = tag;
-        tags.append(tagElement);
-      }
-      if (newJobIds.has(job.id)) {
-        const freshTag = createElement("span");
-        freshTag.textContent = "New";
-        tags.append(freshTag);
-      }
-      const score = createElement("p");
-      score.className = "score";
-      score.textContent = `Technical match: ${jobScore(job).toFixed(0)}`;
-      article.append(company, title, details, freshness, tags, score);
-      jobsElement.append(article);
-    }
-  }
-
-  function populateSources() {
-    const selectedSource = sourceFilter.value;
-    const sources = [...new Set(jobs.map((job) => job.source).filter(Boolean))].sort();
-    sourceFilter.replaceChildren(createOption("All sources", ""));
-    for (const source of sources) sourceFilter.append(createOption(source, source));
-    sourceFilter.value = selectedSource;
-  }
-
-  async function loadJobs() {
-    const startedAt = now();
-    let result;
-    try {
-      result = await client
-        .from("jobs")
-        .select(JOB_LIST_FIELDS)
-        .order("final_score", { ascending: false, nullsFirst: false })
-        .range(0, INITIAL_PAGE_SIZE - 1);
-    } catch (requestError) {
-      const responseAt = now();
-      message.textContent = `Could not load jobs: ${requestError.message || "network error"}`;
-      return { error: requestError, supabaseResponseMs: responseAt - startedAt };
-    }
-    const { data, error } = result;
-    const responseAt = now();
-    if (error) {
-      message.textContent = `Could not load jobs: ${error.message}`;
-      return { error, supabaseResponseMs: responseAt - startedAt };
-    }
-    jobs = data;
-    const lastVisit = previousVisit();
-    newJobIds = new Set(lastVisit ? jobs.filter((job) => job.first_seen && job.first_seen > lastVisit).map((job) => job.id) : []);
-    populateSources();
-    renderJobs();
-    const renderedAt = now();
-    recordVisit();
+  function prepare(job) {
+    const title = collapseWhitespace(job.title);
+    const location = expandLocation(job.location);
+    const text = htmlToText(job.description);
+    const type = jobType(job);
     return {
-      count: jobs.length,
-      newCount: newJobIds.size,
-      supabaseResponseMs: responseAt - startedAt,
-      javascriptProcessingMs: renderedAt - responseAt,
-      requestToRenderMs: renderedAt - startedAt,
+      job,
+      title,
+      location,
+      text,
+      type,
+      url: externalHttpUrl(job.source_url),
+      source: sourceName(job.source),
+      tags: job.tags || [],
+      current: isCurrent(job, now()),
+      time: listingDate(job)?.valueOf() ?? 0,
+      score: Number(job.final_score) || 0,
+      searchText: fold([title, job.company, text, job.location, location, type, ...(job.tags || [])].join(" ")),
+      placeText: fold([title, job.location, location].join(" ")),
     };
   }
 
-  return { filteredJobs, loadJobs, renderJobs };
+  function matchingListings() {
+    const words = fold(queryFilter.value).split(" ").filter(Boolean);
+    const place = fold(locationFilter.value);
+    return listings.filter((listing) => (
+      words.every((word) => listing.searchText.includes(word))
+      && listing.placeText.includes(place)
+      && (!typeFilter.value || listing.type === typeFilter.value)
+      && (!topicFilter.value || listing.tags.includes(topicFilter.value))
+      && (!sourceFilter.value || listing.source === sourceFilter.value)
+    ));
+  }
+
+  function compareListings(a, b) {
+    const currentFirst = Number(b.current) - Number(a.current);
+    if (currentFirst) return currentFirst;
+    if (sortFilter.value === "relevant") {
+      return Number(Boolean(b.text)) - Number(Boolean(a.text)) || b.score - a.score || b.time - a.time;
+    }
+    return b.time - a.time || b.score - a.score;
+  }
+
+  /** One group per card, in sorted order. Current and older listings never mix. */
+  function groupListings(items) {
+    const groups = new Map();
+    for (const listing of [...items].sort(compareListings)) {
+      const key = `${listing.current}|${groupKey(listing.job)}`;
+      if (groups.has(key)) groups.get(key).push(listing);
+      else groups.set(key, [listing]);
+    }
+    return [...groups.values()];
+  }
+
+  function createLink(listing, before, text) {
+    const link = element("a");
+    link.href = listing.url;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.append(
+      ...(before ? [element("span", "visually-hidden", before)] : []),
+      element("span", "", text),
+      element("span", "visually-hidden", " (opens in a new tab)"),
+    );
+    return link;
+  }
+
+  function createLinks(group) {
+    const container = element("div", "job-links");
+    const byLabel = new Map();
+    for (const listing of group.filter(({ url }) => url)) {
+      const label = linkLabel(listing.job, listing.url);
+      byLabel.set(label, [...(byLabel.get(label) || []), listing]);
+    }
+    for (const [label, items] of byLabel) {
+      const row = element("p");
+      if (items.length === 1) {
+        row.append(createLink(items[0], "", label));
+      } else {
+        row.append(element("span", "", `${label}:`));
+        const seen = new Map();
+        for (const listing of items) {
+          const place = listing.location || "Listing";
+          const count = (seen.get(place) || 0) + 1;
+          seen.set(place, count);
+          row.append(createLink(listing, `${label}, `, count > 1 ? `${place} (${count})` : place));
+        }
+      }
+      container.append(row);
+    }
+    return container;
+  }
+
+  function createCard(group) {
+    const [first] = group;
+    const card = element("article", "job-card");
+    const title = element("h2", "", first.title);
+    title.tabIndex = -1;
+    const locations = [...new Set(group.map(({ location }) => location).filter(Boolean))];
+    const text = group.find((listing) => listing.text)?.text;
+    const tags = element("div", "job-tags");
+    for (const tag of [...new Set(group.flatMap((listing) => listing.tags))].slice(0, MAX_TAGS)) {
+      tags.append(element("span", "", tag));
+    }
+    const dates = element("p", "job-meta");
+    if (!first.current) dates.append(element("strong", "job-older", "May be closed"));
+    dates.append(element("span", "", dateLabel(first.job)));
+    card.append(
+      element("p", "job-company", companyLabel(first.job)),
+      title,
+      element("p", "job-meta", [locations.join("; "), first.type].filter(Boolean).join(" · ")),
+      element("p", "job-summary", text ? summarize(text) : NO_DESCRIPTION),
+      tags,
+      dates,
+      createLinks(group),
+    );
+    return card;
+  }
+
+  function statusText(groups) {
+    const total = groups.length;
+    const current = groups.filter(([first]) => first.current).length;
+    const noun = total === 1 ? "role" : "roles";
+    const count = olderFilter.checked
+      ? `${total} ${noun}: ${current} current, ${total - current} older.`
+      : `${total} current ${noun}.`;
+    const newest = Math.max(...listings.map(({ job }) => parseDate(job.last_seen_at)?.valueOf() ?? 0));
+    return newest > 0 ? `${count} Updated ${formatDate(new Date(newest))}` : count;
+  }
+
+  function createEmptyState(olderCount) {
+    const panel = element("div", "feed-panel");
+    panel.append(
+      element("p", "", "No roles match these filters"),
+      button("Clear filters", () => { clearFilters(); jobsElement.focus(); }),
+    );
+    if (olderCount) {
+      panel.append(button(`Include older listings (${olderCount})`, () => {
+        olderFilter.checked = true;
+        applyFilters();
+        jobsElement.focus();
+      }));
+    }
+    return panel;
+  }
+
+  function renderJobs() {
+    if (!listings) return;
+    const matches = matchingListings();
+    const groups = groupListings(olderFilter.checked ? matches : matches.filter(({ current }) => current));
+    message.textContent = statusText(groups);
+    moreButton.hidden = groups.length <= visibleCards;
+    if (groups.length) {
+      jobsElement.replaceChildren(...groups.slice(0, visibleCards).map(createCard));
+    } else {
+      jobsElement.replaceChildren(createEmptyState(groupListings(matches).length));
+    }
+  }
+
+  function writeSearch() {
+    const params = new URLSearchParams(search);
+    for (const [name, field] of Object.entries(fields)) {
+      const value = field.value.trim();
+      // "newest" is the default order, so it stays out of the address.
+      if (value && value !== "newest") params.set(name, value);
+      else params.delete(name);
+    }
+    if (olderFilter.checked) params.set("older", "1");
+    else params.delete("older");
+    onSearchChange(params.toString());
+  }
+
+  function readSearch(names) {
+    const params = new URLSearchParams(search);
+    for (const name of names) {
+      const field = fields[name];
+      const value = params.get(name);
+      // Ignore a select value that is not one of its options.
+      if (value && (!field.options || [...field.options].some((option) => option.value === value))) {
+        field.value = value;
+      }
+    }
+  }
+
+  function applyFilters() {
+    if (!listings) return;
+    visibleCards = CARDS_PER_PAGE;
+    writeSearch();
+    renderJobs();
+  }
+
+  function clearFilters() {
+    for (const field of [queryFilter, typeFilter, locationFilter, topicFilter, sourceFilter]) field.value = "";
+    olderFilter.checked = false;
+    applyFilters();
+  }
+
+  function showMore() {
+    const firstNewCard = visibleCards;
+    visibleCards += CARDS_PER_PAGE;
+    renderJobs();
+    // The button may now be hidden, so move keyboard focus to the new cards.
+    [...jobsElement.children][firstNewCard]?.children[1].focus();
+  }
+
+  function populate(select, allText, values) {
+    select.replaceChildren(
+      createOption(allText, ""),
+      ...[...new Set(values)].filter(Boolean).sort().map((value) => createOption(value, value)),
+    );
+  }
+
+  function showPlaceholders() {
+    message.textContent = "Loading roles…";
+    moreButton.hidden = true;
+    jobsElement.replaceChildren(...Array.from({ length: 3 }, () => {
+      const card = element("div", "job-card placeholder");
+      card.setAttribute("aria-hidden", "true");
+      card.append(element("span"), element("span"), element("span"));
+      return card;
+    }));
+  }
+
+  function showError(error) {
+    logError(error);
+    message.textContent = "";
+    const text = element("p", "", LOAD_ERROR);
+    text.setAttribute("role", "alert");
+    const panel = element("div", "feed-panel");
+    panel.append(text, button("Retry", () => { jobsElement.focus(); void loadJobs(); }));
+    jobsElement.replaceChildren(panel);
+  }
+
+  async function loadJobs() {
+    showPlaceholders();
+    let rows;
+    try {
+      const { data, error } = await client
+        .from("jobs")
+        .select(JOB_LIST_FIELDS)
+        .not("final_score", "is", null)
+        .order("final_score", { ascending: false })
+        .range(0, MAX_JOBS - 1);
+      if (error) throw error;
+      rows = data;
+    } catch (error) {
+      showError(error);
+      return;
+    }
+    const firstLoad = !listings;
+    listings = rows.filter(isListed).map(prepare);
+    if (firstLoad) {
+      populate(topicFilter, "All topics", listings.flatMap(({ tags }) => tags));
+      populate(sourceFilter, "All sources", listings.map(({ source }) => source));
+      readSearch(["topic", "source"]);
+    }
+    writeSearch();
+    renderJobs();
+  }
+
+  // Read these before loading, so nothing typed while loading is overwritten.
+  readSearch(["q", "type", "location", "sort"]);
+  if (new URLSearchParams(search).get("older") === "1") olderFilter.checked = true;
+
+  return { applyFilters, clearFilters, loadJobs, showMore };
 }

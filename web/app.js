@@ -1,51 +1,63 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { matchJob } from "./matching.js";
 import { createPublicJobFeed } from "./public-feed.js";
 
+const SEARCH_DELAY_MS = 200;
+
 const config = window.OPPORTUNITY_AGENT_CONFIG;
-const message = document.querySelector("#message");
-const jobsElement = document.querySelector("#jobs");
-const sourceFilter = document.querySelector("#source-filter");
-const queryFilter = document.querySelector("#query");
-const scoreFilter = document.querySelector("#score-filter");
-const LAST_VISIT_KEY = "ocaml-jobs-last-visit";
-let client;
+const find = (selector) => document.querySelector(selector);
+const elements = {
+  message: find("#message"),
+  jobsElement: find("#jobs"),
+  moreButton: find("#show-more"),
+  queryFilter: find("#query"),
+  typeFilter: find("#type-filter"),
+  locationFilter: find("#location-filter"),
+  topicFilter: find("#topic-filter"),
+  sourceFilter: find("#source-filter"),
+  olderFilter: find("#older-filter"),
+  sortFilter: find("#sort-filter"),
+};
 
-function previousVisit() {
-  try { return window.localStorage.getItem(LAST_VISIT_KEY); } catch { return null; }
+if (!config?.supabaseUrl) console.error("web/config.js has no Supabase project values.");
+
+const feed = createPublicJobFeed({
+  client: config?.supabaseUrl
+    ? window.supabase.createClient(config.supabaseUrl, config.supabasePublishableKey)
+    : null,
+  elements,
+  search: window.location.search,
+  onSearchChange(search) {
+    const { pathname, hash } = window.location;
+    window.history.replaceState(null, "", `${pathname}${search ? `?${search}` : ""}${hash}`);
+  },
+});
+
+let searchTimer;
+function applyNow() {
+  clearTimeout(searchTimer);
+  feed.applyFilters();
 }
 
-function recordVisit() {
-  try { window.localStorage.setItem(LAST_VISIT_KEY, new Date().toISOString()); } catch {
-    // Browsing without local storage still supports the full job feed.
-  }
-}
-
-let feed;
-
-for (const element of [queryFilter, sourceFilter, scoreFilter]) {
-  element.addEventListener("input", () => feed?.renderJobs());
-  element.addEventListener("change", () => feed?.renderJobs());
-}
-
-if (!config?.supabaseUrl || !config?.supabasePublishableKey) {
-  message.textContent = "Configure web/config.js with Supabase project values to load jobs.";
-} else {
-  client = createClient(config.supabaseUrl, config.supabasePublishableKey);
-  feed = createPublicJobFeed({
-    client,
-    elements: { message, jobsElement, sourceFilter, queryFilter, scoreFilter },
-    matchJob,
-    previousVisit,
-    recordVisit,
-  });
-  message.textContent = "Loading opportunities…";
-  // Public jobs are readable anonymously; do not block this on session restoration.
-  void feed.loadJobs().then((timing) => {
-    if (timing?.error) return;
-    message.textContent = `${timing.count} opportunities loaded in ${Math.round(timing.requestToRenderMs)} ms.`
-      + (timing.newCount ? ` ${timing.newCount} new since your last visit.` : "");
-  }).catch((error) => {
-    message.textContent = `Could not load jobs: ${error.message || "unexpected error"}`;
+for (const input of [elements.queryFilter, elements.locationFilter]) {
+  input.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(applyNow, SEARCH_DELAY_MS);
   });
 }
+for (const control of [
+  elements.typeFilter, elements.topicFilter, elements.sourceFilter,
+  elements.olderFilter, elements.sortFilter,
+]) {
+  control.addEventListener("change", applyNow);
+}
+find("#filters").addEventListener("submit", (event) => {
+  event.preventDefault();
+  applyNow();
+});
+find("#clear-filters").addEventListener("click", () => {
+  clearTimeout(searchTimer);
+  feed.clearFilters();
+});
+elements.moreButton.addEventListener("click", feed.showMore);
+
+// Public jobs are readable anonymously; do not block this on session restoration.
+void feed.loadJobs();

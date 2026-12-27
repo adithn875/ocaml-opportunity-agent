@@ -1,0 +1,81 @@
+export const SUMMARY_LENGTH = 200;
+
+const SOURCE_NAMES = {
+  "OCaml Discuss Jobs": "OCaml Discuss",
+  "OCaml.org jobs": "OCaml.org",
+  "HN Who's Hiring": "Hacker News",
+};
+
+const BOARD_HOSTS = {
+  "discuss.ocaml.org": "OCaml Discuss",
+  "news.ycombinator.com": "Hacker News",
+};
+
+const LOCATION_CODES = {
+  NYC: "New York",
+  LDN: "London",
+  HKG: "Hong Kong",
+  SGP: "Singapore",
+};
+
+export function collapseWhitespace(value) {
+  return (value || "").replace(/\s+/g, " ").trim();
+}
+
+/** Lower-case text without accents, for comparing and searching. */
+export function fold(value) {
+  return collapseWhitespace(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+export function sourceName(source) {
+  return SOURCE_NAMES[source] || source || "";
+}
+
+export function companyLabel(job) {
+  return collapseWhitespace(job.company) || `Posted on ${sourceName(job.source)}`;
+}
+
+export function expandLocation(location) {
+  return collapseWhitespace(location)
+    .replace(/\b(NYC|LDN|HKG|SGP)\b/g, (code) => LOCATION_CODES[code]);
+}
+
+export function jobType(job) {
+  const title = job.title || "";
+  if (job.employment_type === "event") return "Event";
+  if (job.employment_type === "intern" || /\b(intern|internship|stage)\b/i.test(title)) return "Internship";
+  if (/phd|post-?doc|doctorant/i.test(title)) return "Research";
+  return "Job";
+}
+
+/** Text of an untrusted HTML description. The parsed page is never displayed. */
+export function htmlToText(html, parse = (value) => new DOMParser().parseFromString(value, "text/html")) {
+  // Style attributes are useless here, and the page's security policy would
+  // report each one as a violation.
+  const page = parse((html || "").replace(/<[^>]+>/g, (tag) => tag.replace(/\sstyle(?=\s*=)/gi, " data-style")));
+  for (const element of page.querySelectorAll("script, style")) element.remove();
+  // Without this, "<p>One</p><p>Two</p>" would read "OneTwo".
+  for (const element of page.querySelectorAll("p, li, br, div, h1, h2, h3, h4, h5, h6")) element.append(" ");
+  return collapseWhitespace(page.body.textContent);
+}
+
+export function summarize(text) {
+  if (text.length <= SUMMARY_LENGTH) return text;
+  const cut = text.slice(0, SUMMARY_LENGTH);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${cut.slice(0, lastSpace > 0 ? lastSpace : SUMMARY_LENGTH - 1)}…`;
+}
+
+/** Name where a link really goes: OCaml.org listings often link to the employer. */
+export function linkLabel(job, url) {
+  const host = new URL(url).hostname;
+  if (BOARD_HOSTS[host]) return `View on ${BOARD_HOSTS[host]}`;
+  return `View at ${collapseWhitespace(job.company) || host.replace(/^www\./, "")}`;
+}
+
+/** Jobs sharing a key are shown as one card. Jobs without a company never are. */
+export function groupKey(job) {
+  const company = fold(job.company);
+  if (!company) return `job:${job.id}`;
+  return `${company}|${fold(job.title).replace(/&/g, "and")}`;
+}

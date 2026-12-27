@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { dateLabel, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.parse("2026-12-27T12:00:00Z");
+const daysAgo = (days, extra = 0) => new Date(NOW - days * DAY - extra).toISOString();
+
+test("all three source date formats are read, and bad dates are not", () => {
+  assert.equal(parseDate("Wed, 16 Apr 2025 15:11:22 +0000").toISOString(), "2025-04-16T15:11:22.000Z");
+  assert.equal(parseDate("2026-04-06").toISOString(), "2026-04-06T00:00:00.000Z");
+  assert.equal(parseDate("2026-12-02T06:44:35Z").toISOString(), "2026-12-02T06:44:35.000Z");
+  for (const missing of [null, undefined, "", "soon"]) assert.equal(parseDate(missing), null);
+});
+
+test("community feeds are current for 180 days after posting", () => {
+  for (const source of ["OCaml Discuss Jobs", "OCaml.org jobs"]) {
+    const job = (posted_date) => ({ source, posted_date, last_seen_at: daysAgo(0) });
+    assert.equal(isCurrent(job(daysAgo(180)), NOW), true);
+    assert.equal(isCurrent(job(daysAgo(180, 1)), NOW), false);
+    assert.equal(isCurrent(job(null), NOW), false);
+  }
+});
+
+test("other sources are current for 7 days after they were last seen", () => {
+  for (const source of ["Jane Street", "HN Who's Hiring"]) {
+    const job = (last_seen_at) => ({ source, posted_date: daysAgo(300), last_seen_at });
+    assert.equal(isCurrent(job(daysAgo(7)), NOW), true);
+    assert.equal(isCurrent(job(daysAgo(7, 1)), NOW), false);
+    assert.equal(isCurrent(job(null), NOW), false);
+    // A new job has no last_seen_at until its second sighting.
+    assert.equal(isCurrent({ ...job(null), first_seen: daysAgo(1) }, NOW), true);
+    assert.equal(isCurrent({ ...job(null), first_seen: daysAgo(8) }, NOW), false);
+  }
+});
+
+test("agent-search rows are never listed", () => {
+  assert.equal(isListed({ source: "agent-search:hn" }), false);
+  assert.equal(isListed({ source: "Jane Street" }), true);
+  assert.equal(isListed({ source: null }), true);
+});
+
+test("date labels say only what is known", () => {
+  const dates = { first_seen: "2026-10-04T10:44:00+00:00", last_seen_at: "2026-12-27T07:40:20+00:00" };
+  assert.equal(
+    dateLabel({ ...dates, source: "OCaml Discuss Jobs", posted_date: "Wed, 16 Apr 2025 15:11:22 +0000" }),
+    "Posted 16 Apr 2025",
+  );
+  assert.equal(dateLabel({ ...dates, source: "OCaml.org jobs", posted_date: null }), "Found 4 Oct 2026");
+  assert.equal(
+    dateLabel({ ...dates, source: "Jane Street" }),
+    "Found 4 Oct 2026 · Listed at source on 27 Dec 2026",
+  );
+  assert.equal(
+    dateLabel({ ...dates, source: "HN Who's Hiring", posted_date: "2026-12-02T06:44:35Z" }),
+    "Posted 2 Dec 2026 · Listed at source on 27 Dec 2026",
+  );
+  assert.equal(dateLabel({ source: "Jane Street" }), "");
+  assert.equal(listingDate({ ...dates }).toISOString(), "2026-10-04T10:44:00.000Z");
+});
