@@ -11,7 +11,6 @@ from . import hnhiring_collector
 from . import jane_street_collector
 from . import ocamlpro_collector
 from . import inria_collector
-from . import tezos_collector
 from . import trustinsoft_collector
 from . import framac_collector
 from . import fp_launchpad_collector
@@ -147,9 +146,6 @@ def main():
         ("OCamlPro", ocamlpro_collector.main),
         ("Inria", lambda: inria_collector.save_jobs(
             inria_collector.collect_offers()
-        )),
-        ("Tezos", lambda: tezos_collector.save_jobs(
-            tezos_collector.fetch_tezos_jobs()
         )),
         ("TrustInSoft", lambda: trustinsoft_collector.save_jobs(
             trustinsoft_collector.collect_opportunities()
