@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 from urllib.parse import urljoin
 
+from curl_cffi import CurlError
 from scrapling.fetchers import Fetcher
 
 
@@ -14,10 +15,14 @@ DB_PATH = Path("data/agent.db")
 def fetch_page(url):
     """Fetch an Inria page using Scrapling Fetcher."""
 
-    response = Fetcher.get(
-        url,
-        timeout=30,
-    )
+    try:
+        response = Fetcher.get(
+            url,
+            timeout=30,
+        )
+    except CurlError as error:
+        print(f"REQUEST FAILED: {error} - {url}")
+        return None
 
     print(f"STATUS: {response.status} - {url}")
 
@@ -33,7 +38,7 @@ def discover_offers():
     response = fetch_page(JOBS_URL)
 
     if response is None:
-        return []
+        raise RuntimeError(f"could not load {JOBS_URL}")
 
     offers = []
 
@@ -159,6 +164,7 @@ def collect_offers():
     offers = discover_offers()
 
     collected = []
+    attempted = 0
 
     for index, offer in enumerate(offers, start=1):
         print(
@@ -170,6 +176,7 @@ def collect_offers():
             print("  -> SKIPPED: non-technical")
             continue
 
+        attempted += 1
         parsed = fetch_offer(offer)
 
         if parsed:
@@ -178,6 +185,9 @@ def collect_offers():
     print(
         f"\nSUCCESSFULLY FETCHED: {len(collected)}"
     )
+
+    if attempted and not collected:
+        raise RuntimeError(f"all {attempted} Inria offer pages failed")
 
     return collected
 

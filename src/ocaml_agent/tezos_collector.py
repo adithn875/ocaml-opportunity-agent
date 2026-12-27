@@ -37,8 +37,7 @@ def fetch_tezos_jobs():
     print("STATUS:", response.status)
 
     if response.status != 200:
-        print("Request failed")
-        return []
+        raise RuntimeError(f"HTTP {response.status} from {API_URL}")
 
     data = json.loads(
         response.body.decode("utf-8")

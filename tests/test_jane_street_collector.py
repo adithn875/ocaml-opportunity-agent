@@ -282,14 +282,17 @@ class JaneStreetRefreshTests(unittest.TestCase):
         before = self.rows()
         active = [job("Network Engineer", id=10)]
 
-        for responses in ((None, [10]), (active, None), ([], []), (active, [])):
+        for responses in (([], []), (active, [])):
             with self.subTest(responses=responses):
                 self.collect(*responses)
                 self.assertEqual(self.rows(), before)
 
-        with self.assertRaises(OSError):
-            self.collect(OSError("network down"))
-        self.assertEqual(self.rows(), before)
+        failure = RuntimeError("HTTP 503")
+        for responses in ((failure,), (active, failure)):
+            with self.subTest(responses=responses):
+                with self.assertRaises(RuntimeError):
+                    self.collect(*responses)
+                self.assertEqual(self.rows(), before)
 
 
 if __name__ == "__main__":

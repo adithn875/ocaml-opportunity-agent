@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 from urllib.parse import urljoin
 
+from curl_cffi import CurlError
 from scrapling.fetchers import Fetcher
 
 BASE_URL = "https://www.trust-in-soft.com"
@@ -15,10 +16,11 @@ def collect_opportunities():
     print("STATUS:", response.status)
 
     if response.status != 200:
-        print("Request failed")
-        return []
+        raise RuntimeError(f"HTTP {response.status} from {CAREERS_URL}")
 
     opportunities = []
+    attempted = 0
+    loaded = 0
 
     for link in response.css("a"):
         text = " ".join(link.text.split())
@@ -29,11 +31,19 @@ def collect_opportunities():
 
         url = urljoin(BASE_URL, href)
 
-        job_response = Fetcher.get(url, timeout=30)
+        attempted += 1
+
+        try:
+            job_response = Fetcher.get(url, timeout=30)
+        except CurlError as error:
+            print("FAILED:", url, error)
+            continue
 
         if job_response.status != 200:
             print("FAILED:", url)
             continue
+
+        loaded += 1
 
         # TrustInSoft exposes the job description in the raw HTML.
         html = job_response.body.decode(
@@ -69,6 +79,9 @@ def collect_opportunities():
         })
 
         print("OCAML MATCH:", title)
+
+    if attempted and not loaded:
+        raise RuntimeError(f"all {attempted} TrustInSoft job pages failed")
 
     return opportunities
 

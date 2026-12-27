@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 from urllib.parse import urljoin
 
+from curl_cffi import CurlError
 from scrapling.fetchers import Fetcher
 
 
@@ -24,8 +25,7 @@ def fetch_page(url):
     print(f"STATUS: {response.status} - {url}")
 
     if response.status != 200:
-        print("Request failed")
-        return None
+        raise RuntimeError(f"HTTP {response.status} from {url}")
 
     return response
 
@@ -34,9 +34,6 @@ def collect_job():
     """Collect current OCamlPro job listings."""
 
     response = fetch_page(JOBS_URL)
-
-    if response is None:
-        return []
 
     jobs = []
 
@@ -77,9 +74,6 @@ def collect_internships():
     """
 
     response = fetch_page(INTERNSHIPS_URL)
-
-    if response is None:
-        return []
 
     internships = []
 
@@ -214,29 +208,6 @@ def collect_internships():
     return internships
 
 
-def collect_all():
-    """Collect current OCamlPro jobs and internships."""
-
-    jobs = collect_job()
-    internships = collect_internships()
-
-    collected = jobs + internships
-
-    print(
-        f"\nCURRENT JOBS: {len(jobs)}"
-    )
-
-    print(
-        f"CURRENT INTERNSHIPS: {len(internships)}"
-    )
-
-    print(
-        f"TOTAL COLLECTED: {len(collected)}"
-    )
-
-    return collected
-
-
 def save_jobs(jobs):
     """Save OCamlPro opportunities into SQLite."""
 
@@ -314,25 +285,24 @@ def save_jobs(jobs):
     )
 
 
+def main():
+    """Save jobs from both pages, then report any page that failed."""
+
+    collected = []
+    errors = []
+
+    for collect_page in (collect_job, collect_internships):
+        try:
+            collected += collect_page()
+        except (RuntimeError, CurlError) as error:
+            errors.append(str(error))
+
+    print(f"\nTOTAL COLLECTED: {len(collected)}")
+    save_jobs(collected)
+
+    if errors:
+        raise RuntimeError("; ".join(errors))
+
+
 if __name__ == "__main__":
-    jobs = collect_all()
-
-    print(
-        "\n--- COLLECTED OPPORTUNITIES ---"
-    )
-
-    for job in jobs:
-        print(
-            f"\nTITLE: {job['title']}"
-        )
-        print(
-            f"TYPE: {job['type']}"
-        )
-        print(
-            f"LOCATION: {job['location']}"
-        )
-        print(
-            f"URL: {job['url']}"
-        )
-
-    save_jobs(jobs)
+    main()

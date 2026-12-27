@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import Mapping
 from pathlib import Path
 
+from curl_cffi import CurlError
 from scrapling.fetchers import Fetcher
 
 
@@ -135,8 +136,7 @@ def fetch_json(url):
     response = Fetcher.get(url, timeout=30)
 
     if response.status != 200:
-        print(f"Request failed: {response.status} - {url}")
-        return None
+        raise RuntimeError(f"HTTP {response.status} from {url}")
 
     return json.loads(response.body.decode("utf-8"))
 
@@ -149,9 +149,6 @@ def discover_jobs():
     position_directories = fetch_json(
         POSITION_DIRECTORIES_URL
     )
-
-    if jobs is None or position_directories is None:
-        return []
 
     position_ids = {
         str(position_id)
@@ -211,7 +208,11 @@ def is_ocaml_job(job):
 
 def fetch_position(url):
     """Fetch and parse an individual Jane Street position page."""
-    response = Fetcher.get(url, timeout=30)
+    try:
+        response = Fetcher.get(url, timeout=30)
+    except CurlError as error:
+        print(f"Position request failed: {error} - {url}")
+        return None
 
     if response.status != 200:
         print(
@@ -352,6 +353,9 @@ def collect_ocaml_jobs():
 
         if parsed:
             collected.append(parsed)
+
+    if ocaml_jobs and not collected:
+        raise RuntimeError(f"all {len(ocaml_jobs)} Jane Street position pages failed")
 
     return collected
 

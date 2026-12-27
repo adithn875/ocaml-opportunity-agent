@@ -126,6 +126,8 @@ def run_collector(name, function):
             str(error),
         )
         print(f"\n{name}: FAILED")
+        message = " ".join(str(error).split())
+        print(f"::warning::{name} collection failed: {message}")
         traceback.print_exc()
         return False
 
@@ -142,9 +144,7 @@ def main():
         ("Jane Street", lambda: jane_street_collector.save_jobs(
             jane_street_collector.collect_ocaml_jobs()
         )),
-        ("OCamlPro", lambda: ocamlpro_collector.save_jobs(
-            ocamlpro_collector.collect_all()
-        )),
+        ("OCamlPro", ocamlpro_collector.main),
         ("Inria", lambda: inria_collector.save_jobs(
             inria_collector.collect_offers()
         )),
