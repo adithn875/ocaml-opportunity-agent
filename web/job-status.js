@@ -34,6 +34,7 @@ export function isListed(job) {
 }
 
 export function isCurrent(job, now) {
+  if (job.closed_at) return false;
   const isFeed = FEED_SOURCES.has(job.source);
   // last_seen_at stays empty until a job is seen a second time.
   const date = parseDate(isFeed ? job.posted_date : job.last_seen_at || job.first_seen);
@@ -54,6 +55,10 @@ export function dateLabel(job) {
   else if (found) labels.push(`Found ${formatDate(found)}`);
   if (seen && !FEED_SOURCES.has(job.source)) {
     labels.push(`Listed at source on ${formatDate(seen)}`);
+  }
+  const online = parseDate(job.link_ok_at);
+  if (online && !job.closed_at && FEED_SOURCES.has(job.source)) {
+    labels.push(`Page online on ${formatDate(online)}`);
   }
   return labels.join(" · ");
 }

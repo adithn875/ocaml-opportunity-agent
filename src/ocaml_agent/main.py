@@ -2,6 +2,7 @@
 import sys
 
 from . import collect
+from . import link_check
 from . import llm_score
 from . import notify
 from . import ranking
@@ -20,6 +21,7 @@ def main():
         print("  deterministic-score - Score records missing deterministic scores")
         print("  score              - Run LLM scoring pipeline")
         print("  rank               - Preview missing final scores")
+        print("  check-links        - Check whether older job pages still exist")
         print("  rescore            - Rescore contradictory, current and newly eligible jobs")
         print("  notify             - Send Telegram notification")
         sys.exit(1)
@@ -39,6 +41,9 @@ def main():
     elif command == "rescore":
         sys.argv = [sys.argv[0], *sys.argv[2:]]
         rescore.main()
+    elif command == "check-links":
+        sys.argv = [sys.argv[0], *sys.argv[2:]]
+        link_check.main()
     elif command == "notify":
         sys.argv = [sys.argv[0], *sys.argv[2:]]
         notify.main()

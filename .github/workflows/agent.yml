@@ -116,6 +116,13 @@ jobs:
           source .venv/bin/activate
           PYTHONPATH=src python -m ocaml_agent.main rank --write
 
+      - name: Check whether older jobs are still online
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          source .venv/bin/activate
+          PYTHONPATH=src python -m ocaml_agent.main check-links
+
       - name: Save collected and scored jobs
         run: scripts/save_state.sh
 

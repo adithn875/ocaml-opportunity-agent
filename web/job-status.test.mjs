@@ -52,6 +52,17 @@ test("clearly off-topic roles are not listed, unless there was nothing to judge"
   assert.equal(role(0, "  "), true);
 });
 
+test("a closed job is never current, and its page is not called online", () => {
+  const job = { source: "OCaml.org jobs", posted_date: daysAgo(10), link_ok_at: "2026-12-26T08:00:00+00:00" };
+  assert.equal(isCurrent(job, NOW), true);
+  assert.match(dateLabel(job), / · Page online on 26 Dec 2026$/);
+  const closed = { ...job, closed_at: "2026-12-27T08:00:00+00:00" };
+  assert.equal(isCurrent(closed, NOW), false);
+  assert.doesNotMatch(dateLabel(closed), /online/);
+  // Frama-C keeps old job pages online after removing them from its list.
+  assert.doesNotMatch(dateLabel({ ...job, source: "CEA / Frama-C" }), /online/);
+});
+
 test("date labels say only what is known", () => {
   const dates = { first_seen: "2026-10-04T10:44:00+00:00", last_seen_at: "2026-12-27T07:40:20+00:00" };
   assert.equal(

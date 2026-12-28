@@ -12,6 +12,7 @@ export const MAX_TAGS = 4;
 export const JOB_LIST_FIELDS = [
   "id", "source_url", "title", "company", "description", "location", "source",
   "posted_date", "last_seen_at", "tags", "employment_type", "llm_score", "final_score", "first_seen",
+  "closed_at", "link_ok_at",
 ].join(", ");
 
 const NO_DESCRIPTION = "No description provided. See the original listing.";
@@ -167,7 +168,7 @@ export function createPublicJobFeed({
       tags.append(element("span", "", tag));
     }
     const dates = element("p", "job-meta");
-    if (!first.current) dates.append(element("strong", "job-older", "May be closed"));
+    if (!first.current) dates.append(element("strong", "job-older", first.job.closed_at ? "Closed" : "May be closed"));
     dates.append(element("span", "", dateLabel(first.job)));
     card.append(
       element("p", "job-company", companyLabel(first.job)),

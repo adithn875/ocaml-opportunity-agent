@@ -31,6 +31,8 @@ REQUIRED_COLUMNS = {
         "final_score",
         "first_seen",
         "last_seen_at",
+        "closed_at",
+        "link_ok_at",
         "tags",
     ),
     "source_runs": (
@@ -67,7 +69,9 @@ def load_jobs(database_path: Path | str = DB_PATH) -> list[dict]:
                 llm_score,
                 final_score,
                 first_seen,
-                last_seen
+                last_seen,
+                closed_at,
+                link_ok_at
             FROM seen_items
             ORDER BY id
             """
@@ -89,6 +93,8 @@ def load_jobs(database_path: Path | str = DB_PATH) -> list[dict]:
         "final_score",
         "first_seen",
         "last_seen_at",
+        "closed_at",
+        "link_ok_at",
     )
     jobs = [dict(zip(fields, row)) for row in rows]
     for job in jobs:

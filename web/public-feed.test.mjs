@@ -22,7 +22,7 @@ test("public page has no candidate account controls", () => {
 test("public job request is anonymous, bounded, and field-limited", () => {
   assert.doesNotMatch(publicApp, /auth\.getSession|onAuthStateChange/);
   assert.match(publicApp, /createPublicJobFeed/);
-  assert.equal(JOB_LIST_FIELDS.split(", ").length, 14);
+  assert.equal(JOB_LIST_FIELDS.split(", ").length, 16);
   assert.match(JOB_LIST_FIELDS, /\bllm_score\b/);
   assert.equal(MAX_JOBS, 1000);
   assert.equal(CARDS_PER_PAGE, 20);

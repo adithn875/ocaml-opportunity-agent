@@ -147,12 +147,19 @@ def _add_last_seen_column(connection: sqlite3.Connection) -> None:
     )
 
 
+def _add_link_check_columns(connection: sqlite3.Connection) -> None:
+    """Record whether each job's own page still exists."""
+    for name in ("link_ok_at", "gone_since", "closed_at"):
+        connection.execute(f"ALTER TABLE seen_items ADD COLUMN {name} TEXT")
+
+
 MIGRATIONS = (
     _apply_initial_schema,
     _add_scoring_columns,
     _add_source_runs,
     _add_telegram_alert_state,
     _add_last_seen_column,
+    _add_link_check_columns,
 )
 
 
