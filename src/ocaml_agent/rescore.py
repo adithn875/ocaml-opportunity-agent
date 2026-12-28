@@ -26,6 +26,9 @@ DEFAULT_WAIT_SECONDS = 30
 MAX_WAIT_SECONDS = 120
 
 
+REASONS = ("requested", "contradictory", "current", "newly eligible")
+
+
 class DailyLimitReached(Exception):
     """The provider will not accept more requests for a long time."""
 
@@ -73,15 +76,19 @@ def with_current_keyword_score(row):
     return {**dict(row), "score": deterministic_score(row)}
 
 
-def select_jobs(connection, now):
+def select_jobs(connection, now, requested=()):
     """Return (reason, job) pairs, with jobs that are current on the site first.
+
+    `requested` holds the IDs of jobs to rescore whatever their scores are.
 
     Rescored jobs no longer match any reason.
     """
     selected = []
     for row in connection.execute("SELECT * FROM seen_items ORDER BY id"):
         job = with_current_keyword_score(row)
-        if is_contradictory(job):
+        if job["id"] in requested:
+            selected.append(("requested", job))
+        elif is_contradictory(job):
             selected.append(("contradictory", job))
         elif job["llm_score"] is None:
             if llm_score.rejection_reason(job) is None:
@@ -89,10 +96,9 @@ def select_jobs(connection, now):
         elif job["llm_model"] != llm_score.SCORED_BY and is_current(job, now):
             selected.append(("current", job))
 
-    order = ("contradictory", "current", "newly eligible")
     return sorted(
         selected,
-        key=lambda item: (not is_current(item[1], now), order.index(item[0])),
+        key=lambda item: (not is_current(item[1], now), REASONS.index(item[0])),
     )
 
 
@@ -243,6 +249,14 @@ def main():
         metavar="ID",
         help="Score these jobs with the LLM and print the results without saving.",
     )
+    parser.add_argument(
+        "--ids",
+        type=int,
+        nargs="+",
+        default=(),
+        metavar="ID",
+        help="Also rescore these jobs, for example after their text changed.",
+    )
     args = parser.parse_args()
 
     mode = "ro" if args.dry_run or args.trial else "rw"
@@ -253,8 +267,8 @@ def main():
             trial(connection, args.trial)
             return
 
-        jobs = select_jobs(connection, datetime.now(timezone.utc))
-        for reason in ("contradictory", "current", "newly eligible"):
+        jobs = select_jobs(connection, datetime.now(timezone.utc), args.ids)
+        for reason in REASONS:
             print(f"{reason.capitalize()}: {sum(r == reason for r, _ in jobs)}")
         print(f"Total to rescore: {len(jobs)}")
         if args.dry_run:

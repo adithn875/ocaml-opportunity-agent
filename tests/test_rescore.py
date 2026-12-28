@@ -108,6 +108,15 @@ class RescoreTests(unittest.TestCase):
             ],
         )
 
+    def test_requested_jobs_are_rescored_whatever_their_scores(self):
+        job_id = self.add(
+            "Old", llm_score=30, practicality_score=70, final_score=42.0,
+            llm_model=llm_score.SCORED_BY,
+        )
+        self.assertEqual(self.selected(), [])
+        requested = rescore.select_jobs(self.connection, NOW, [job_id])
+        self.assertEqual([(r, j["title"]) for r, j in requested], [("requested", "Old")])
+
     def test_replaces_every_score_together(self):
         job_id = self.add_contradictory("OCaml Engineer")
 
