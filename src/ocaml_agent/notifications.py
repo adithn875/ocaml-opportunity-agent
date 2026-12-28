@@ -3,7 +3,7 @@ import json
 import os
 from datetime import UTC, datetime
 
-from .user_alerts import Supabase, matches_profile, now, parse_time
+from .user_alerts import Supabase, is_listed, matches_profile, now, parse_time
 from .telemetry import configure_error_tracking
 
 
@@ -16,6 +16,7 @@ def notification_candidates(jobs, last_checked_at, profile, minimum_score):
         job
         for job in jobs
         if (parse_time(job.get("first_seen")) or now()) > last_checked_at
+        and is_listed(job)
         and matches_profile(job, profile, minimum_score)
     ][:MAX_NOTIFICATIONS_PER_USER]
 
@@ -116,16 +117,33 @@ def send_web_push(supabase: Supabase) -> int:
         except WebPushException as push_error:
             status = getattr(getattr(push_error, "response", None), "status_code", None)
             if status in {404, 410}:
-                supabase.delete(
-                    "web_push_subscriptions", {"endpoint": f"eq.{subscription['endpoint']}"}
-                )
-            continue
-        for notification in pending:
-            supabase.update(
-                "user_notifications",
-                {"id": f"eq.{notification['id']}"},
-                {"push_sent_at": datetime.now(UTC).isoformat()},
+                try:
+                    supabase.delete(
+                        "web_push_subscriptions", {"endpoint": f"eq.{subscription['endpoint']}"}
+                    )
+                except Exception as error:
+                    print(
+                        "::warning::Web Push subscription cleanup failed "
+                        f"({type(error).__name__})."
+                    )
+            print(
+                "::warning::Web Push delivery failed "
+                f"(HTTP {status or 'unknown'}); pending notifications were not marked sent."
             )
+            continue
+        try:
+            for notification in pending:
+                supabase.update(
+                    "user_notifications",
+                    {"id": f"eq.{notification['id']}"},
+                    {"push_sent_at": datetime.now(UTC).isoformat()},
+                )
+        except Exception as error:
+            print(
+                "::warning::Web Push delivery state update failed "
+                f"({type(error).__name__}); pending notifications remain retryable."
+            )
+            continue
         delivered += len(pending)
     return delivered
 

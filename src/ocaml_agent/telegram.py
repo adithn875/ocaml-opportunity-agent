@@ -2,9 +2,14 @@ import json
 import os
 import urllib.parse
 import urllib.request
+from urllib import error
 
 
 TELEGRAM_API = "https://api.telegram.org"
+
+
+class TelegramDeliveryError(RuntimeError):
+    """A Telegram failure with no token, chat ID, or response body attached."""
 
 
 def send_message_to_chat(chat_id: str | int, text: str) -> None:
@@ -19,11 +24,20 @@ def send_message_to_chat(chat_id: str | int, text: str) -> None:
 
     request = urllib.request.Request(url, data=data, method="POST")
 
-    with urllib.request.urlopen(request, timeout=10) as response:
-        result = json.loads(response.read().decode())
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            result = json.loads(response.read().decode())
+    except error.HTTPError as exc:
+        raise TelegramDeliveryError(
+            f"Telegram request failed with HTTP {exc.code}."
+        ) from exc
+    except (error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        raise TelegramDeliveryError("Telegram request failed before confirmation.") from exc
 
     if not result.get("ok"):
-        raise RuntimeError(f"Telegram API error: {result}")
+        status = result.get("error_code")
+        suffix = f" (error {status})" if status else ""
+        raise TelegramDeliveryError(f"Telegram API rejected the message{suffix}.")
 
 
 def send_message(text: str) -> None:

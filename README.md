@@ -235,7 +235,7 @@ PYTHONPATH=src python -m ocaml_agent.main collect
 ### Upload the public job feed to Supabase
 
 After applying the released Supabase migrations through
-`supabase/migrations/013_secure_in_app_notifications.sql` in filename order,
+`supabase/migrations/015_job_link_checks.sql` in filename order,
 set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` locally or in your CI
 secrets. Then run:
 

@@ -31,5 +31,6 @@ class TelemetryTests(unittest.TestCase):
             dsn="https://public@example.invalid/1",
             environment="test",
             send_default_pii=False,
+            include_local_variables=False,
             traces_sample_rate=0.0,
         )

@@ -31,6 +31,8 @@ def configure_error_tracking() -> bool:
         dsn=dsn,
         environment=os.environ.get("SENTRY_ENVIRONMENT", "production"),
         send_default_pii=False,
+        # Local variables include request addresses that contain the bot token.
+        include_local_variables=False,
         traces_sample_rate=0.0,
     )
     return True

@@ -15,6 +15,7 @@ from .telemetry import configure_error_tracking
 
 DB_PATH = Path("data/agent.db")
 MAX_ALERT_JOBS = 10
+MIN_RELEVANCE = 35
 BOT_START_PREFIX = "ocamljobs_"
 TELEGRAM_TEST_MESSAGE = (
     "🧪 OCaml Opportunity Agent test\n\n"
@@ -214,6 +215,17 @@ def is_due(
     return current_time >= last_checked + interval
 
 
+def is_listed(job: dict) -> bool:
+    """Tell whether the website lists this job. Keep in step with web/job-status.js."""
+    if job.get("final_score") is None or job.get("closed_at"):
+        return False
+    if (job.get("source") or "").startswith("agent-search:"):
+        return False
+    relevance = job.get("llm_score")
+    has_description = bool((job.get("description") or "").strip())
+    return relevance is None or relevance >= MIN_RELEVANCE or not has_description
+
+
 def matches_profile(
     job: dict,
     profile: dict | None,
@@ -294,6 +306,15 @@ def build_alert(jobs: list[dict]) -> str:
     return "\n".join(lines).strip()
 
 
+def report_delivery_failure(channel: str, error: Exception) -> None:
+    """Emit a safe GitHub Actions warning without exposing recipient details."""
+
+    print(
+        f"::warning::{channel} delivery failed "
+        f"({type(error).__name__}); it remains eligible for a later run."
+    )
+
+
 def send_due_alerts(
     supabase: Supabase,
     current_time: datetime | None = None,
@@ -331,6 +352,17 @@ def send_due_alerts(
             "limit": "200",
         },
     )
+    delivered_jobs = {
+        (row["user_id"], row["job_id"])
+        for row in supabase.select(
+            "telegram_job_deliveries",
+            {
+                "select": "user_id,job_id",
+                "order": "delivered_at.desc",
+                "limit": "1000",
+            },
+        )
+    }
 
     delivered = 0
 
@@ -355,32 +387,56 @@ def send_due_alerts(
                     parse_time(job.get("first_seen")) or current_time
                 ) > last_checked
             )
+            and is_listed(job)
             and matches_profile(
                 job,
                 profiles.get(subscription["user_id"]),
                 float(preference.get("minimum_score") or 0),
             )
+            and (subscription["user_id"], job["id"]) not in delivered_jobs
         ][:MAX_ALERT_JOBS]
 
         if matches:
-            send_long_message_to_chat(
-                subscription["chat_id"],
-                build_alert(matches),
-            )
+            try:
+                send_long_message_to_chat(
+                    subscription["chat_id"],
+                    build_alert(matches),
+                )
+            except Exception as error:
+                report_delivery_failure("Telegram", error)
+                continue
+
             delivered += 1
 
-        supabase.update(
-            "telegram_subscriptions",
-            {"user_id": f"eq.{subscription['user_id']}"},
-            {
-                "last_checked_at": current_time.isoformat(),
-                **(
-                    {"last_sent_at": current_time.isoformat()}
-                    if matches
-                    else {}
-                ),
-            },
-        )
+            # The message is out, so a failure here must not send it again.
+            try:
+                for job in matches:
+                    supabase.upsert(
+                        "telegram_job_deliveries",
+                        {
+                            "user_id": subscription["user_id"],
+                            "job_id": job["id"],
+                            "delivered_at": current_time.isoformat(),
+                        },
+                    )
+            except Exception as error:
+                print(f"::warning::Telegram delivery record failed ({type(error).__name__}).")
+
+        try:
+            supabase.update(
+                "telegram_subscriptions",
+                {"user_id": f"eq.{subscription['user_id']}"},
+                {
+                    "last_checked_at": current_time.isoformat(),
+                    **(
+                        {"last_sent_at": current_time.isoformat()}
+                        if matches
+                        else {}
+                    ),
+                },
+            )
+        except Exception as error:
+            print(f"::warning::Telegram state update failed ({type(error).__name__}).")
 
     return delivered
 

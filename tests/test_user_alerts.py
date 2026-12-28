@@ -32,6 +32,7 @@ class UserAlertTests(unittest.TestCase):
 
     def test_profile_matching_uses_score_skills_location_and_remote_preference(self):
         job = {
+            "id": 1,
             "title": "OCaml Compiler Engineer",
             "description": "Work on compiler infrastructure.",
             "location": "Remote Europe",
@@ -219,6 +220,7 @@ class UserAlertTests(unittest.TestCase):
         }
 
         job = {
+            "id": 1,
             "title": "OCaml Compiler Engineer",
             "company": "Example",
             "description": "Build OCaml compiler infrastructure.",
@@ -238,6 +240,7 @@ class UserAlertTests(unittest.TestCase):
             "alert_preferences": [preference],
             "user_profiles": [profile],
             "jobs": [job],
+            "telegram_job_deliveries": [],
         }
 
         supabase.select.side_effect = (
@@ -261,6 +264,15 @@ class UserAlertTests(unittest.TestCase):
         self.assertEqual(args[0], 12345)
         self.assertIn("OCaml Compiler Engineer", args[1])
         self.assertIn("https://example.com/jobs/1", args[1])
+
+        supabase.upsert.assert_called_once_with(
+            "telegram_job_deliveries",
+            {
+                "user_id": "user-123",
+                "job_id": 1,
+                "delivered_at": current_time.isoformat(),
+            },
+        )
 
         supabase.update.assert_called_once_with(
             "telegram_subscriptions",
@@ -308,6 +320,203 @@ class UserAlertTests(unittest.TestCase):
                 user_alerts.send_linked_test_message(supabase)
 
         send_message.assert_not_called()
+
+    def test_not_due_subscription_does_not_send_or_advance_timestamps(self):
+        current_time = datetime(2026, 12, 4, 12, tzinfo=UTC)
+        subscription = {
+            "user_id": "user-123",
+            "chat_id": 12345,
+            "last_checked_at": (current_time - timedelta(hours=2)).isoformat(),
+        }
+        supabase = Mock()
+        supabase.select.side_effect = lambda table, query: {
+            "telegram_subscriptions": [subscription],
+            "alert_preferences": [{"user_id": "user-123", "frequency": "daily"}],
+            "user_profiles": [],
+            "jobs": [],
+            "telegram_job_deliveries": [],
+        }[table]
+
+        with patch.object(user_alerts, "send_long_message_to_chat") as send_message:
+            delivered = user_alerts.send_due_alerts(supabase, current_time)
+
+        self.assertEqual(delivered, 0)
+        send_message.assert_not_called()
+        supabase.update.assert_not_called()
+
+    def test_empty_matches_advance_checked_time_without_marking_sent(self):
+        current_time = datetime(2026, 12, 4, 12, tzinfo=UTC)
+        subscription = {"user_id": "user-123", "chat_id": 12345, "last_checked_at": None}
+        supabase = Mock()
+        supabase.select.side_effect = lambda table, query: {
+            "telegram_subscriptions": [subscription],
+            "alert_preferences": [],
+            "user_profiles": [],
+            "jobs": [],
+            "telegram_job_deliveries": [],
+        }[table]
+
+        with patch.object(user_alerts, "send_long_message_to_chat") as send_message:
+            delivered = user_alerts.send_due_alerts(supabase, current_time)
+
+        self.assertEqual(delivered, 0)
+        send_message.assert_not_called()
+        supabase.update.assert_called_once_with(
+            "telegram_subscriptions",
+            {"user_id": "eq.user-123"},
+            {"last_checked_at": current_time.isoformat()},
+        )
+
+    def test_delivered_jobs_are_not_sent_twice(self):
+        current_time = datetime(2026, 12, 4, 12, tzinfo=UTC)
+        subscription = {"user_id": "user-123", "chat_id": 12345, "last_checked_at": None}
+        job = {
+            "id": 7,
+            "title": "OCaml Engineer",
+            "final_score": 90,
+            "source_url": "https://example.com/jobs/7",
+            "first_seen": current_time.isoformat(),
+        }
+        supabase = Mock()
+        supabase.select.side_effect = lambda table, query: {
+            "telegram_subscriptions": [subscription],
+            "alert_preferences": [],
+            "user_profiles": [],
+            "jobs": [job],
+            "telegram_job_deliveries": [{"user_id": "user-123", "job_id": 7}],
+        }[table]
+
+        with patch.object(user_alerts, "send_long_message_to_chat") as send_message:
+            delivered = user_alerts.send_due_alerts(supabase, current_time)
+
+        self.assertEqual(delivered, 0)
+        send_message.assert_not_called()
+        supabase.upsert.assert_not_called()
+
+    def test_only_jobs_listed_on_the_website_are_sent(self):
+        listed = {
+            "source": "Inria", "final_score": 60, "llm_score": 35,
+            "description": "Compilers", "closed_at": None,
+        }
+        examples = (
+            (True, {}),
+            (True, {"llm_score": 0, "description": None}),
+            (False, {"llm_score": 34}),
+            (False, {"final_score": None, "llm_score": None}),
+            (False, {"closed_at": "2026-12-30T08:00:00+00:00"}),
+            (False, {"source": "agent-search:hn"}),
+        )
+        for expected, changes in examples:
+            with self.subTest(changes=changes):
+                self.assertEqual(user_alerts.is_listed({**listed, **changes}), expected)
+
+    def test_unscored_jobs_are_not_sent(self):
+        current_time = datetime(2026, 12, 4, 12, tzinfo=UTC)
+        supabase = Mock()
+        supabase.select.side_effect = lambda table, query: {
+            "telegram_subscriptions": [{"user_id": "user-123", "chat_id": 12345}],
+            "jobs": [{"id": 1, "title": "Architecte cloud", "final_score": None}],
+        }.get(table, [])
+        with patch.object(user_alerts, "send_long_message_to_chat") as send_message:
+            self.assertEqual(user_alerts.send_due_alerts(supabase, current_time), 0)
+        send_message.assert_not_called()
+
+    def test_a_failed_delivery_record_does_not_cause_a_second_message(self):
+        current_time = datetime(2026, 12, 4, 12, tzinfo=UTC)
+        supabase = Mock()
+        supabase.select.side_effect = lambda table, query: {
+            "telegram_subscriptions": [{"user_id": "user-123", "chat_id": 12345}],
+            "jobs": [{
+                "id": 1, "title": "OCaml Engineer", "final_score": 90,
+                "source_url": "https://example.com/jobs/1",
+            }],
+        }.get(table, [])
+        supabase.upsert.side_effect = RuntimeError("offline")
+        with patch.object(user_alerts, "send_long_message_to_chat") as send_message:
+            self.assertEqual(user_alerts.send_due_alerts(supabase, current_time), 1)
+        send_message.assert_called_once()
+        self.assertEqual(
+            supabase.update.call_args.args[2]["last_checked_at"], current_time.isoformat()
+        )
+
+    def test_failed_delivery_preserves_timestamp_and_continues_to_next_user(self):
+        current_time = datetime(2026, 12, 4, 12, tzinfo=UTC)
+        subscriptions = [
+            {"user_id": "user-a", "chat_id": 100, "last_checked_at": None},
+            {"user_id": "user-b", "chat_id": 200, "last_checked_at": None},
+        ]
+        job = {
+            "id": 9,
+            "title": "OCaml Engineer",
+            "final_score": 90,
+            "source_url": "https://example.com/jobs/9",
+            "first_seen": current_time.isoformat(),
+        }
+        supabase = Mock()
+        supabase.select.side_effect = lambda table, query: {
+            "telegram_subscriptions": subscriptions,
+            "alert_preferences": [],
+            "user_profiles": [],
+            "jobs": [job],
+            "telegram_job_deliveries": [],
+        }[table]
+
+        with (
+            patch.object(
+                user_alerts,
+                "send_long_message_to_chat",
+                side_effect=[RuntimeError("network failure"), None],
+            ) as send_message,
+            patch.object(user_alerts, "report_delivery_failure") as report_failure,
+        ):
+            delivered = user_alerts.send_due_alerts(supabase, current_time)
+
+        self.assertEqual(delivered, 1)
+        self.assertEqual(send_message.call_count, 2)
+        report_failure.assert_called_once()
+        self.assertEqual(supabase.update.call_count, 1)
+        self.assertEqual(
+            supabase.update.call_args.args[1],
+            {"user_id": "eq.user-b"},
+        )
+        self.assertEqual(supabase.upsert.call_count, 1)
+        self.assertEqual(supabase.upsert.call_args.args[1]["user_id"], "user-b")
+
+    def test_multiple_users_receive_independent_delivery_records(self):
+        current_time = datetime(2026, 12, 4, 12, tzinfo=UTC)
+        subscriptions = [
+            {"user_id": "user-a", "chat_id": 100, "last_checked_at": None},
+            {"user_id": "user-b", "chat_id": 200, "last_checked_at": None},
+        ]
+        job = {
+            "id": 10,
+            "title": "OCaml Engineer",
+            "final_score": 90,
+            "source_url": "https://example.com/jobs/10",
+            "first_seen": current_time.isoformat(),
+        }
+        supabase = Mock()
+        supabase.select.side_effect = lambda table, query: {
+            "telegram_subscriptions": subscriptions,
+            "alert_preferences": [],
+            "user_profiles": [],
+            "jobs": [job],
+            "telegram_job_deliveries": [],
+        }[table]
+
+        with patch.object(user_alerts, "send_long_message_to_chat") as send_message:
+            delivered = user_alerts.send_due_alerts(supabase, current_time)
+
+        self.assertEqual(delivered, 2)
+        self.assertEqual(send_message.call_count, 2)
+        self.assertEqual(
+            {call.args[0] for call in send_message.call_args_list},
+            {100, 200},
+        )
+        self.assertEqual(
+            {call.args[1]["user_id"] for call in supabase.upsert.call_args_list},
+            {"user-a", "user-b"},
+        )
 
 
 if __name__ == "__main__":

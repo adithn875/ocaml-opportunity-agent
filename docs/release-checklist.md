@@ -11,7 +11,7 @@ any required check fails.
 - [ ] Review the database changes to be deployed. For the current release,
   migrations are applied in numeric order from
   `supabase/migrations/001_phase_2.sql` through
-  `supabase/migrations/013_secure_in_app_notifications.sql`. Do not include
+  `supabase/migrations/015_job_link_checks.sql`. Do not include
   unreviewed or uncommitted migration files.
 - [ ] Confirm that only browser-safe values are GitHub repository variables:
   `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `TELEGRAM_BOT_USERNAME`,
