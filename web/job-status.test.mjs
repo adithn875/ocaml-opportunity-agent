@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dateLabel, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
+import { dateLabel, hasEnded, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-12-27T12:00:00Z");
@@ -74,6 +74,40 @@ test("an approved suggestion is listed whatever its score", () => {
   const job = { source: "Suggested", llm_score: 5, description: "Text" };
   assert.equal(isListed(job), true);
   assert.equal(isListed({ ...job, source: "Jane Street" }), false);
+});
+
+const EVENT = {
+  title: "FUN OCaml 2027", source: "FP Launchpad", employment_type: "event", description: "Talks.",
+  posted_date: "2027-01-25", deadline: "2027-01-26",
+  first_seen: "2026-12-29T01:00:00+00:00", last_seen_at: "2027-01-26T20:00:00+00:00",
+};
+
+test("an event stops being current the day after it ends", () => {
+  const lastMoment = Date.parse("2027-01-26T23:59:59Z");
+  assert.equal(isCurrent(EVENT, lastMoment), true);
+  assert.equal(isCurrent(EVENT, lastMoment + 1000), false);
+  assert.equal(hasEnded(EVENT, lastMoment + 1000), true);
+  // The source still lists this workshop, long after it took place.
+  const workshop = { ...EVENT, posted_date: "2026-09-25", deadline: "2026-09-25", last_seen_at: daysAgo(0) };
+  assert.equal(isCurrent(workshop, NOW), false);
+  assert.equal(hasEnded({ ...workshop, employment_type: null }, NOW), false);
+});
+
+test("an event shows its own dates and is sorted by when it was found", () => {
+  assert.equal(
+    dateLabel(EVENT),
+    "Event: 25–26 Jan 2027 · Found 29 Dec 2026 · Listed at source on 26 Jan 2027",
+  );
+  const label = (posted_date, deadline) => dateLabel({ ...EVENT, posted_date, deadline }).split(" · ")[0];
+  assert.equal(label("2026-09-25", "2026-09-25"), "Event: 25 Sept 2026");
+  assert.equal(label("2027-01-30", "2027-02-02"), "Event: 30 Jan 2027 – 2 Feb 2027");
+  assert.equal(listingDate(EVENT).toISOString(), "2026-12-29T01:00:00.000Z");
+});
+
+test("a low relevance score does not hide an OCaml event", () => {
+  assert.equal(isListed({ ...EVENT, llm_score: 10 }), true);
+  assert.equal(isListed({ ...EVENT, llm_score: 10, title: "Hackathon" }), false);
+  assert.equal(isListed({ ...EVENT, llm_score: 10, employment_type: null }), false);
 });
 
 test("date labels say only what is known", () => {

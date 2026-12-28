@@ -54,6 +54,9 @@ def parse_date(value):
 def is_current(job, now):
     if (job["source"] or "").startswith("agent-search:"):
         return False
+    end = parse_date(job["deadline"]) if job["type"] == "event" else None
+    if end and now - end >= timedelta(days=1):
+        return False
     is_feed = job["source"] in FEED_MAX_AGES
     date = parse_date(
         job["posted_date"] if is_feed else job["last_seen"] or job["first_seen"]

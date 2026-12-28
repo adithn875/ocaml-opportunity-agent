@@ -163,7 +163,8 @@ def get_notification_rows(connection):
             canonical_url,
             source
             , posted_date,
-            deadline
+            deadline,
+            type
         FROM seen_items
         WHERE final_score IS NOT NULL
           AND final_score >= ?
@@ -249,10 +250,13 @@ def build_message(strong_rows, other_rows):
 
         posted_date = freshness[0] if freshness else None
         deadline = freshness[1] if len(freshness) > 1 else None
-        lines.append(
-            f"🗓️ Posted: {format_date(posted_date)} | "
-            f"Deadline: {format_date(deadline)}"
-        )
+        if len(freshness) > 2 and freshness[2] == "event" and deadline:
+            lines.append(f"🗓️ Event: {format_date(posted_date)} to {format_date(deadline)}")
+        else:
+            lines.append(
+                f"🗓️ Posted: {format_date(posted_date)} | "
+                f"Deadline: {format_date(deadline)}"
+            )
 
         if url:
             lines.append(f"🔗 Listing: {url}")

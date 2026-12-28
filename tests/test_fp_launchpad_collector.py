@@ -2,7 +2,6 @@ import unittest
 
 from ocaml_agent.fp_launchpad_collector import (
     extract_category,
-    extract_date,
     is_relevant,
     normalize_url,
 )
@@ -32,15 +31,12 @@ class FPLaunchpadCollectorTests(unittest.TestCase):
             "event",
         )
 
-    def test_extract_date_supports_visible_date_formats(self):
-        self.assertEqual(
-            extract_date("Applications close on 24 September 2026."),
-            "24 September 2026",
-        )
-        self.assertEqual(
-            extract_date("Published 2026-09-24"),
-            "2026-09-24",
-        )
+    def test_external_links_need_permission_and_https(self):
+        url = "https://fun-ocaml.com/?utm_source=x#top"
+        self.assertEqual(normalize_url(url, allow_external=True), "https://fun-ocaml.com/")
+        self.assertIsNone(normalize_url(url))
+        self.assertIsNone(normalize_url("http://fun-ocaml.com/", allow_external=True))
+        self.assertIsNone(normalize_url("mailto:hello@example.com", allow_external=True))
 
     def test_announcement_requires_an_opportunity_signal(self):
         self.assertTrue(

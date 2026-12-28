@@ -1,8 +1,8 @@
 
 """Collect relevant opportunities and events from FP Launchpad."""
 
-import re
 import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urljoin, urlparse, urldefrag
 
@@ -53,8 +53,12 @@ def clean_text(value):
     return " ".join((value or "").split())
 
 
-def normalize_url(url):
-    """Normalize a URL for consistent database deduplication."""
+def normalize_url(url, allow_external=False):
+    """Normalize a URL for consistent database deduplication.
+
+    Links to other sites are rejected, unless allow_external is set and they
+    use https.
+    """
     url = urldefrag(url)[0]
     parsed = urlparse(url)
 
@@ -63,7 +67,9 @@ def normalize_url(url):
 
     host = parsed.netloc.lower()
 
-    if host not in {"fplaunchpad.org", "www.fplaunchpad.org"}:
+    if host in {"fplaunchpad.org", "www.fplaunchpad.org"}:
+        host = "fplaunchpad.org"
+    elif not (allow_external and host and parsed.scheme == "https"):
         return None
 
     # Remove tracking parameters without removing meaningful query data.
@@ -78,7 +84,7 @@ def normalize_url(url):
 
     return parsed._replace(
         scheme="https",
-        netloc="fplaunchpad.org",
+        netloc=host,
         query="&".join(query_parts),
         fragment="",
     ).geturl()
@@ -114,25 +120,10 @@ def extract_category(entry_text):
     return None
 
 
-def extract_date(entry_text):
-    """Extract a visible date when its format is recognizable."""
-    patterns = (
-        # 24 Sep 2026, 24 September 2026, 6 Mar 2026
-        r"\b\d{1,2}\s+"
-        r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|"
-        r"May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|"
-        r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
-        r"\s+\d{4}\b",
-        # 2026-09-24
-        r"\b\d{4}-\d{2}-\d{2}\b",
-    )
-
-    for pattern in patterns:
-        match = re.search(pattern, entry_text, re.IGNORECASE)
-        if match:
-            return match.group(0)
-
-    return None
+def nested_text(container, selector):
+    """Return all the text inside the first matching element, or None."""
+    elements = container.css(selector)
+    return clean_text(elements[0].get_all_text(separator=" ")) or None if elements else None
 
 
 def is_relevant(title, category, entry_text):
@@ -173,7 +164,16 @@ def collect_opportunities():
         if not title or not href:
             continue
 
-        url = normalize_url(urljoin(UPDATES_URL, href))
+        # Use the site's actual update-item container.
+        containers = link.xpath(
+            "ancestor::li[contains(@class, 'update-item')][1]"
+        )
+        # Events often have their own website, such as fun-ocaml.com.
+        is_event = bool(containers) and (
+            containers[0].attrib.get("data-type", "").lower() == "event"
+        )
+
+        url = normalize_url(urljoin(UPDATES_URL, href), allow_external=is_event)
 
         if not url:
             continue
@@ -192,16 +192,12 @@ def collect_opportunities():
         if "announcement-bar" not in link.attrib.get("class", ""):
             seen_urls.add(url)
 
-               # Use the site's actual update-item container.
-        containers = link.xpath(
-            "ancestor::li[contains(@class, 'update-item')][1]"
-        )
-
         if not containers:
             continue
 
         container = containers[0]
-        entry_text = clean_text(container.text)
+        description = nested_text(container, ".update-summary") or ""
+        location = nested_text(container, ".update-meta")
         title_links = container.css("h3.update-title a")
 
         if not title_links or title != clean_text(title_links[0].text):
@@ -222,31 +218,25 @@ def collect_opportunities():
         if category not in ALLOWED_CATEGORIES:
             continue
 
-        if not is_relevant(title, category, entry_text):
+        if not is_relevant(title, category, description):
             continue
 
-        description = entry_text
-        posted_date = extract_date(entry_text)
+        item_type = "research" if category == "announcement" else "event"
 
         opportunities.append(
             {
                 "title": title,
                 "company": "FP Launchpad",
-                "type": (
-                    "event"
-                    if category in {
-                        "event",
-                        "talk",
-                        "seminar",
-                        "workshop",
-                        "conference",
-                    }
-                    else "research"
-                ),
-                "location": None,
+                "type": item_type,
+                "location": location,
                 "remote": None,
-                "posted_date": posted_date,
-                "deadline": None,
+                # For an event, these are its first and last day.
+                "posted_date": container.attrib.get("data-start") or None,
+                "deadline": (
+                    container.attrib.get("data-end") or None
+                    if item_type == "event"
+                    else None
+                ),
                 "url": url,
                 "source": "FP Launchpad",
                 "description": description,
@@ -298,6 +288,7 @@ def save_opportunities(opportunities):
     """Save entries without overwriting existing scores or notification state."""
     inserted = 0
     skipped = 0
+    today = datetime.now(UTC).date().isoformat()
 
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
@@ -311,6 +302,13 @@ def save_opportunities(opportunities):
             title = item.get("title")
 
             if not url or not title:
+                skipped += 1
+                continue
+
+            # A finished event is only updated, never added.
+            if (item.get("deadline") or today) < today and not con.execute(
+                "SELECT 1 FROM seen_items WHERE canonical_url = ?", (url,)
+            ).fetchone():
                 skipped += 1
                 continue
 
@@ -340,6 +338,9 @@ def save_opportunities(opportunities):
                         THEN excluded.description
                         ELSE seen_items.description
                     END,
+                    location = COALESCE(excluded.location, seen_items.location),
+                    posted_date = COALESCE(excluded.posted_date, seen_items.posted_date),
+                    deadline = COALESCE(excluded.deadline, seen_items.deadline),
                     last_seen = CURRENT_TIMESTAMP
                 """,
                 (

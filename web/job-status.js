@@ -29,9 +29,37 @@ export function formatDate(date) {
   });
 }
 
+/** An event's posted_date and deadline are its first and last day. */
+function eventDays(job) {
+  if (job.employment_type !== "event") return null;
+  const start = parseDate(job.posted_date);
+  const end = parseDate(job.deadline);
+  return start && end ? { start, end } : null;
+}
+
+/** True from the day after an event's last day. */
+export function hasEnded(job, now) {
+  const days = eventDays(job);
+  return days !== null && now - days.end >= DAY_MS;
+}
+
+function formatDays({ start, end }) {
+  const last = formatDate(end);
+  const first = formatDate(start);
+  if (first === last) return last;
+  if (first.slice(-8) === last.slice(-8)) return `${start.getUTCDate()}–${last}`;
+  return `${first} – ${last}`;
+}
+
+// The model scores jobs, so its score does not decide on an OCaml event.
+function isOcamlEvent(job) {
+  return job.employment_type === "event" && /\bocaml\b/i.test(job.title || "");
+}
+
 // Without a description, a low score only means there was nothing to judge.
 function isOffTopic(job) {
   return job.source !== "Suggested" // The site owner has already approved it.
+    && !isOcamlEvent(job)
     && typeof job.llm_score === "number" && job.llm_score < MIN_RELEVANCE
     && Boolean((job.description || "").trim());
 }
@@ -41,7 +69,7 @@ export function isListed(job) {
 }
 
 export function isCurrent(job, now) {
-  if (job.closed_at) return false;
+  if (job.closed_at || hasEnded(job, now)) return false;
   const isFeed = isFeedSource(job.source);
   // last_seen_at stays empty until a job is seen a second time.
   const date = parseDate(isFeed ? job.posted_date : job.last_seen_at || job.first_seen);
@@ -50,7 +78,8 @@ export function isCurrent(job, now) {
 }
 
 export function listingDate(job) {
-  return parseDate(job.posted_date) || parseDate(job.first_seen);
+  // An event's start is in the future, so sort it by when it was found.
+  return (eventDays(job) ? null : parseDate(job.posted_date)) || parseDate(job.first_seen);
 }
 
 export function dateLabel(job) {
@@ -58,7 +87,9 @@ export function dateLabel(job) {
   const found = parseDate(job.first_seen);
   const seen = parseDate(job.last_seen_at);
   const labels = [];
-  if (posted) labels.push(`Posted ${formatDate(posted)}`);
+  const days = eventDays(job);
+  if (days) labels.push(`Event: ${formatDays(days)}`);
+  if (posted && !days) labels.push(`Posted ${formatDate(posted)}`);
   else if (found) labels.push(`Found ${formatDate(found)}`);
   if (seen && !isFeedSource(job.source)) {
     labels.push(`Listed at source on ${formatDate(seen)}`);

@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -216,13 +217,29 @@ def is_due(
     return current_time >= last_checked + interval - timedelta(hours=12)
 
 
-def is_listed(job: dict) -> bool:
+def event_has_ended(job: dict, current_time: datetime) -> bool:
+    """Tell whether an event's last day is over. Its deadline is that day."""
+    end = parse_time(job.get("deadline"))
+    return (
+        job.get("employment_type") == "event"
+        and end is not None
+        and current_time >= end.replace(tzinfo=UTC) + timedelta(days=1)
+    )
+
+
+def is_listed(job: dict, current_time: datetime | None = None) -> bool:
     """Tell whether the website lists this job. Keep in step with web/job-status.js."""
+    if event_has_ended(job, current_time or now()):
+        return False
     if job.get("final_score") is None or job.get("closed_at"):
         return False
     if (job.get("source") or "").startswith("agent-search:"):
         return False
     if job.get("source") == "Suggested":
+        return True
+    if job.get("employment_type") == "event" and re.search(
+        r"\bocaml\b", job.get("title") or "", re.IGNORECASE
+    ):
         return True
     relevance = job.get("llm_score")
     has_description = bool((job.get("description") or "").strip())
@@ -390,7 +407,7 @@ def send_due_alerts(
                     parse_time(job.get("first_seen")) or current_time
                 ) > last_checked
             )
-            and is_listed(job)
+            and is_listed(job, current_time)
             and matches_profile(
                 job,
                 profiles.get(subscription["user_id"]),

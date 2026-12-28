@@ -29,7 +29,8 @@ class NotificationTests(unittest.TestCase):
                 source TEXT,
                 emailed INTEGER,
                 posted_date TEXT,
-                deadline TEXT
+                deadline TEXT,
+                type TEXT
             )
             """
         )
@@ -121,7 +122,8 @@ class NotificationTests(unittest.TestCase):
                 source TEXT,
                 emailed INTEGER,
                 posted_date TEXT,
-                deadline TEXT
+                deadline TEXT,
+                type TEXT
             )
             """
         )
@@ -206,7 +208,8 @@ class NotificationTests(unittest.TestCase):
                 source TEXT,
                 emailed INTEGER,
                 posted_date TEXT,
-                deadline TEXT
+                deadline TEXT,
+                type TEXT
             )
             """
         )

@@ -3,7 +3,7 @@ import {
   companyLabel, descriptionBody, displayTitle, expandLocation, fold, groupKey, htmlToText as parseHtml,
   jobType, linkLabel, sourceName, summarize,
 } from "./job-display.js";
-import { dateLabel, formatDate, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
+import { dateLabel, formatDate, hasEnded, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
 
 export const MAX_JOBS = 1000;
 export const JOB_FILE_MAX_AGE_DAYS = 2;
@@ -12,7 +12,7 @@ export const MAX_TAGS = 4;
 export const JOB_LIST_FIELDS = [
   "id", "source_url", "title", "company", "description", "location", "source",
   "posted_date", "last_seen_at", "tags", "employment_type", "llm_score", "final_score", "first_seen",
-  "closed_at", "link_ok_at",
+  "closed_at", "link_ok_at", "deadline",
 ].join(", ");
 
 const NO_DESCRIPTION = "No description provided. See the original listing.";
@@ -168,7 +168,10 @@ export function createPublicJobFeed({
       tags.append(element("span", "", tag));
     }
     const dates = element("p", "job-meta");
-    if (!first.current) dates.append(element("strong", "job-older", first.job.closed_at ? "Closed" : "May be closed"));
+    if (!first.current) {
+      const label = first.job.closed_at ? "Closed" : hasEnded(first.job, now()) ? "Ended" : "May be closed";
+      dates.append(element("strong", "job-older", label));
+    }
     dates.append(element("span", "", dateLabel(first.job)));
     card.append(
       element("p", "job-company", companyLabel(first.job)),
