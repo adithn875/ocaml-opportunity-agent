@@ -79,7 +79,7 @@ function job(id, changes = {}) {
   };
 }
 
-function createHarness({ rows = [], responses, search = "" }) {
+function createHarness({ rows = [], responses, search = "", loadJobFile = async () => { throw new Error("HTTP 404"); } }) {
   const select = (...values) => {
     const element = new Element("select");
     element.children = values.map((value) => ({ value, all: () => [] }));
@@ -109,6 +109,7 @@ function createHarness({ rows = [], responses, search = "" }) {
   };
   const feed = createPublicJobFeed({
     client: { from(table) { assert.equal(table, "jobs"); return query; } },
+    loadJobFile,
     elements,
     createElement: (tag) => new Element(tag),
     createOption: (text, value) => ({ text, value, all: () => [] }),
@@ -152,6 +153,29 @@ test("every scored job is requested and cards appear 20 at a time", async () => 
   feed.showMore();
   assert.equal(cards().length, 45);
   assert.equal(elements.moreButton.hidden, true);
+});
+
+test("a fresh job file is used without asking Supabase", async () => {
+  const { calls, errors, feed, titles } = createHarness({ loadJobFile: async () => [job(1), job(2)] });
+  await feed.loadJobs();
+  assert.deepEqual(titles(), ["Job 1", "Job 2"]);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(errors, []);
+});
+
+test("a missing, empty, broken or old job file falls back to Supabase", async () => {
+  const files = [
+    async () => { throw new Error("HTTP 404"); },
+    async () => [],
+    async () => ({ message: "not a list" }),
+    async () => [job(1, { last_seen_at: "2026-12-24T07:40:20+00:00" })],
+  ];
+  for (const loadJobFile of files) {
+    const { errors, feed, titles } = createHarness({ rows: [job(7)], loadJobFile });
+    await feed.loadJobs();
+    assert.deepEqual(titles(), ["Job 7"]);
+    assert.deepEqual(errors, []);
+  }
 });
 
 test("search covers jobs beyond the first hundred", async () => {

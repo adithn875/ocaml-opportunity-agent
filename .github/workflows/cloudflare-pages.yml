@@ -6,6 +6,11 @@ on:
     paths:
       - web/**
       - .github/workflows/cloudflare-pages.yml
+      - scripts/build_job_list.mjs
+  # Publishes the new job list after each daily run or rescore.
+  workflow_run:
+    workflows: [OCaml Opportunity Agent]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +38,14 @@ jobs:
           test -n "$SUPABASE_PUBLISHABLE_KEY"
           printf 'window.OPPORTUNITY_AGENT_CONFIG = {\n  supabaseUrl: "%s",\n  supabasePublishableKey: "%s",\n  telegramBotUsername: "%s",\n  vapidPublicKey: "%s",\n};\n' "$SUPABASE_URL" "$SUPABASE_PUBLISHABLE_KEY" "$TELEGRAM_BOT_USERNAME" "$VAPID_PUBLIC_KEY" > web/config.js
           sed -i "s|SUPABASE_URL_PLACEHOLDER|$SUPABASE_URL|" web/_headers
+      - name: Prepare the job list
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        # Without the file, the site reads the jobs from Supabase instead.
+        run: |
+          node scripts/build_job_list.mjs || node scripts/build_job_list.mjs ||
+            echo "::warning::Could not prepare jobs.json. The site will use Supabase."
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:

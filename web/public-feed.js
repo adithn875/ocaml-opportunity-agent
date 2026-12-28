@@ -6,6 +6,7 @@ import {
 import { dateLabel, formatDate, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
 
 export const MAX_JOBS = 1000;
+export const JOB_FILE_MAX_AGE_DAYS = 2;
 export const CARDS_PER_PAGE = 20;
 export const MAX_TAGS = 4;
 export const JOB_LIST_FIELDS = [
@@ -16,8 +17,15 @@ export const JOB_LIST_FIELDS = [
 const NO_DESCRIPTION = "No description provided. See the original listing.";
 const LOAD_ERROR = "We couldn't load the jobs. Please try again.";
 
+async function fetchJobFile() {
+  const response = await fetch("jobs.json", { signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error(`jobs.json returned HTTP ${response.status}`);
+  return response.json();
+}
+
 export function createPublicJobFeed({
   client,
+  loadJobFile = fetchJobFile,
   elements,
   createElement = (tag) => document.createElement(tag),
   createOption = (text, value) => new Option(text, value),
@@ -173,6 +181,10 @@ export function createPublicJobFeed({
     return card;
   }
 
+  function lastUpdate(jobs) {
+    return Math.max(0, ...jobs.map((job) => parseDate(job.last_seen_at)?.valueOf() ?? 0));
+  }
+
   function statusText(groups) {
     const total = groups.length;
     const current = groups.filter(([first]) => first.current).length;
@@ -180,7 +192,7 @@ export function createPublicJobFeed({
     const count = olderFilter.checked
       ? `${total} ${noun}: ${current} current, ${total - current} older.`
       : `${total} current ${noun}.`;
-    const newest = Math.max(...listings.map(({ job }) => parseDate(job.last_seen_at)?.valueOf() ?? 0));
+    const newest = lastUpdate(listings.map(({ job }) => job));
     return newest > 0 ? `${count} Updated ${formatDate(new Date(newest))}` : count;
   }
 
@@ -287,18 +299,33 @@ export function createPublicJobFeed({
     jobsElement.replaceChildren(panel);
   }
 
+  /** The file made after each daily run, or null when it is missing or out of date. */
+  async function readJobFile() {
+    try {
+      const rows = await loadJobFile();
+      const age = now() - lastUpdate(rows);
+      return age <= JOB_FILE_MAX_AGE_DAYS * 24 * 60 * 60 * 1000 ? rows : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function readSupabase() {
+    const { data, error } = await client
+      .from("jobs")
+      .select(JOB_LIST_FIELDS)
+      .not("final_score", "is", null)
+      .order("final_score", { ascending: false })
+      .range(0, MAX_JOBS - 1);
+    if (error) throw error;
+    return data;
+  }
+
   async function loadJobs() {
     showPlaceholders();
     let rows;
     try {
-      const { data, error } = await client
-        .from("jobs")
-        .select(JOB_LIST_FIELDS)
-        .not("final_score", "is", null)
-        .order("final_score", { ascending: false })
-        .range(0, MAX_JOBS - 1);
-      if (error) throw error;
-      rows = data;
+      rows = await readJobFile() || await readSupabase();
     } catch (error) {
       showError(error);
       return;

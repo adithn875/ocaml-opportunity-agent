@@ -19,6 +19,7 @@ ocaml-scoring/ocaml_scoring/_build/
 .wrangler/
 
 # Generated state
+web/jobs.json
 ocaml-opportunity-agent-state/
 architecture/ocaml-opportunity-agent.browser-check.json
 architecture/ocaml-opportunity-agent.delivery.json
