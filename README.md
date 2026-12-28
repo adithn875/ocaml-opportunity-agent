@@ -1,384 +1,142 @@
-# OCaml Opportunity Agent
+# OCaml Jobs
 
-> An automated opportunity discovery and ranking system for the OCaml and functional programming ecosystems, with a focus on compilers, programming languages, formal methods, and static analysis.
+A free job board for OCaml, compilers, programming languages and formal methods.
 
-[![OCaml](https://img.shields.io/badge/OCaml-5.x-EC6813?logo=ocaml&logoColor=white)](https://ocaml.org/)
-[![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)](https://sqlite.org/)
-[![GitHub](https://img.shields.io/badge/Hosted_on-GitHub_Actions-2088FF?logo=github-actions&logoColor=white)](https://github.com/features/actions)
+**Website:** https://ocaml-agent.pages.dev/
 
-**Repository:** [adithn875/ocaml-opportunity-agent](https://github.com/adithn875/ocaml-opportunity-agent)
+Roles in this field are few and scattered across company pages, forums and
+mailing lists. This project collects them once a day, removes the ones that are
+not relevant, and publishes the rest. Every listing links to its original source.
 
-## Overview
+It runs entirely on free services: GitHub Actions, Cloudflare Pages, Supabase,
+Groq and Telegram.
 
-Finding relevant opportunities in the OCaml ecosystem often requires searching across company career pages, community discussions, research institutes, compiler projects, and specialized job boards.
-
-Generic keyword searches can produce noisy results, while relevant opportunities may be scattered across sources that are difficult to monitor consistently.
-
-**OCaml Opportunity Agent** automates this discovery process through a multi-stage pipeline that collects opportunities, filters candidates, evaluates relevance, calculates final rankings, and delivers notifications.
-
-The project combines **Python for collection and orchestration** with **OCaml for deterministic relevance scoring**. An LLM-assisted stage adds contextual evaluation, while a final ranking stage combines technical relevance with practical considerations.
-
-## Key Features
-
-- **Multi-source collection** — gathers opportunities from supported job boards, company pages, and community sources.
-- **OCaml-based scoring** — uses a deterministic OCaml scoring component to evaluate relevance.
-- **Candidate filtering** — narrows the pool before sending suitable candidates for additional evaluation.
-- **LLM-assisted evaluation** — evaluates eligible opportunities using a configurable OpenAI-compatible API.
-- **Final ranking** — combines technical relevance and practicality into a single score.
-- **SQLite persistence** — stores collected opportunities and scoring data locally.
-- **Telegram notifications** — delivers ranked opportunities through Telegram.
-- **Automated workflows** — uses GitHub Actions to run the pipeline on a schedule or manually.
-- **Persistent workflow state** — supports saving the database in a separate private repository between workflow runs.
-
-## Architecture
+## How it works
 
 ```mermaid
-flowchart TD
-    S["Public opportunity sources"] --> C["Python collectors"]
-    C --> DB[("SQLite agent database")]
-
-    DB --> F["Candidate eligibility filter"]
-    F --> L["LLM contextual evaluator"]
-    L --> DB
-
-    DB --> R["Final ranking"]
-    R --> DB
-    DB --> T["Telegram digest builder"]
-    T --> API["Telegram Bot API"]
-
-    OC["OCaml deterministic scorer"] -. "Available scoring stage" .-> DB
-
-    GH["GitHub Actions workflow"] -. "Orchestrates pipeline" .-> C
-    GH -.-> F
-    GH -.-> L
-    GH -.-> R
-    GH -.-> T
-
-    GH <--> P["Private state repository"]
-    P -. "Restores and persists database" .-> DB
-    L -. "Configured API endpoint" .-> EP["LLM provider"]
-
+flowchart LR
+    S["Job sources"] --> C["Python collectors"]
+    V["Visitor suggestions"] --> A["Owner approval"]
+    C --> DB[("SQLite")]
+    A --> DB
+    DB --> O["OCaml scorer and filter"]
+    O --> L["Language model scores"]
+    L --> R["OCaml final ranking"]
+    R --> SB[("Supabase")]
+    SB --> W["Website"]
+    R --> T["Telegram"]
 ```
-**Explore the interactive architecture:** [Open the interactive diagram](architecture/ocaml-opportunity-agent.html)
 
+A GitHub Actions workflow does this every day:
 
-### Pipeline stages
+1. **Collect** roles from each source, and add approved suggestions.
+2. **Filter** them with the OCaml scorer. It looks for words such as "OCaml",
+   "compiler" and "type system" in the title and description.
+3. **Score** the remaining roles from 0 to 100 with a language model, once for
+   technical relevance and once for practicality.
+4. **Rank** them: `final = 0.7 × relevance + 0.3 × practicality`.
+5. **Check** whether older job pages still exist, and mark closed roles.
+6. **Publish** the list to Supabase and the website, and send Telegram messages.
 
-| Stage | Responsibility |
+The website hides roles that score below 35 for relevance. It shows a role as
+current while its source still lists it. Posts from forums and mailing lists
+stay online for ever, so those count as current for a limited time instead.
+
+SQLite is the main copy of the data. It is kept in a separate private
+repository between runs.
+
+## Sources
+
+| Source | How it is read |
 |---|---|
-| Collection | Retrieves opportunities from configured sources. |
-| Persistence | Stores opportunities and relevant metadata in SQLite. |
-| Candidate filtering | Selects records eligible for scoring. |
-| Deterministic scoring | Calculates relevance using the OCaml scoring component. |
-| LLM evaluation | Adds contextual assessment to eligible candidates. |
-| Final ranking | Combines technical and practical scores. |
-| Notification | Sends relevant results through Telegram. |
-| Automation | Runs the pipeline through GitHub Actions and preserves state. |
+| [OCaml.org jobs](https://ocaml.org/jobs) | Data file in the OCaml.org repository |
+| [OCaml Discuss](https://discuss.ocaml.org/) jobs | Forum feed |
+| [TYPES/announce](https://lists.seas.upenn.edu/pipermail/types-announce/) | Public mailing-list archive, job posts only |
+| Hacker News "Who is hiring?" | Public search API, posts that mention OCaml |
+| Jane Street | The company's public job data, language-related roles only |
+| Harmonic, Axiom Math, Semgrep, Trilitech, Tweag | Official Ashby and Greenhouse job feeds |
+| OCamlPro, TrustInSoft, Frama-C, Inria, FP Launchpad | Their public job pages |
+| Visitors | The [Suggest a job](https://ocaml-agent.pages.dev/suggest) form, after approval |
 
-## Technology Stack
+To follow another employer that uses Ashby or Greenhouse, add one line to
+`BOARDS` in `src/ocaml_agent/employer_boards_collector.py`.
 
-| Technology | Purpose |
-|---|---|
-| OCaml | Deterministic relevance scoring |
-| Python | Collection, filtering, orchestration, and API integration |
-| SQLite | Local persistence |
-| Scrapling | Web data collection where configured |
-| OpenAI-compatible APIs | LLM-assisted evaluation |
-| Telegram Bot API | Notifications |
-| GitHub Actions | Scheduled and manual automation |
-| Git | Version control |
-
-## Ranking Method
-
-The final ranking combines technical relevance with practical suitability.
-
-The current implementation uses the following weighted formula:
-
-$$
-\text{Final Score} = 0.7 \times \text{Technical Score} + 0.3 \times \text{Practicality Score}
-$$
-
-The weights are defined in the ranking implementation. The final score helps prioritize opportunities that are technically relevant while also considering practical factors.
-
-The LLM evaluation stage is separate from the deterministic OCaml scorer. This separation helps keep the scoring pipeline modular and easier to test.
-
-## Supported Opportunity Sources
-
-The project is designed to collect opportunities from configured sources, including relevant company career pages, community discussions, and specialized job listings.
-
-The exact sources successfully collected depend on the collectors enabled in the current configuration. Some sources may be unavailable temporarily or may change their page structure.
-
-## Project Structure
+## Project layout
 
 ```text
-ocaml-opportunity-agent/
-├── .github/
-│   └── workflows/
-│       └── agent.yml
-├── ocaml-scoring/
-│   └── ocaml_scoring/
-├── src/
-│   └── ocaml_agent/
-│       ├── main.py
-│       ├── candidates.py
-│       ├── llm_score.py
-│       ├── ranking.py
-│       └── score_jobs.py
-├── tests/
-│   ├── test_candidates.py
-│   └── test_ranking.py
-├── data/
-├── pyproject.toml
-└── README.md
+src/ocaml_agent/       Collectors, scoring, ranking, sync and notifications (Python)
+ocaml-scoring/         Keyword scorer, filter and final ranking (OCaml)
+web/                   The website (plain HTML, CSS and JavaScript)
+supabase/migrations/   Database changes, applied in number order
+.github/workflows/     Daily run, tests and website deployment
+tests/                 Python tests
+docs/                  Setup, release and recovery guides
 ```
 
-The tree above highlights key components rather than every file in the repository. Additional collectors, configuration files, and tests may be present.
+## Run it locally
 
-## Getting Started
-
-### Prerequisites
-
-Install the following tools before running the project:
-
-- Python 3
-- OCaml and Dune
-- Git
-- Access to an OpenAI-compatible API if you want to use LLM-assisted scoring
-- Telegram bot credentials if you want to receive notifications
-
-### 1. Clone the repository
+You need Python 3.11, OCaml with opam, and Node.js 24 for the website tests.
 
 ```bash
 git clone https://github.com/adithn875/ocaml-opportunity-agent.git
 cd ocaml-opportunity-agent
-```
 
-### 2. Set up Python
-
-Create and activate a virtual environment:
-
-```bash
 python3 -m venv .venv
 source .venv/bin/activate
+pip install -r requirements.txt pytest
+
+opam install yojson dune
+(cd ocaml-scoring/ocaml_scoring && dune build)
+mkdir -p data
 ```
 
-Install the dependencies declared by the repository:
+Then run the steps in this order from the repository root:
 
 ```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+export PYTHONPATH=src
+python -m ocaml_agent.main collect              # Fetch roles into data/agent.db
+python -m ocaml_agent.main deterministic-score  # Score by keyword
+python -m ocaml_agent.main score --dry-run      # List roles for the language model
+python -m ocaml_agent.main score                # Score them
+python -m ocaml_agent.main rank --write         # Save the final scores
+python -m ocaml_agent.main check-links          # Check older job pages
 ```
 
-### 3. Build the OCaml scorer
+The `score` step needs a language model. For Groq, set `LLM_PROVIDER=groq` and
+`GROQ_API_KEY`. Otherwise it uses an OpenAI-compatible server at
+`http://localhost:20128/v1`, which you can change with `OMNIROUTE_BASE_URL`,
+`OMNIROUTE_MODEL` and `OMNIROUTE_API_KEY`.
 
-From the repository root:
+Never commit keys, `.env` files or databases.
+
+## Test
 
 ```bash
-cd ocaml-scoring/ocaml_scoring
-dune build
-cd ../..
+PYTHONPATH=src python -m pytest -q
+(cd ocaml-scoring/ocaml_scoring && dune test)
+node --test web/*.test.mjs
 ```
 
-Make sure the OCaml build succeeds before running the full pipeline.
+GitHub runs all three on every push.
 
-### 4. Configure environment variables
+## Deploy your own copy
 
-Create a local environment configuration appropriate for your selected LLM provider and notification setup.
+- [Supabase setup](docs/supabase.md)
+- [Cloudflare Pages setup](docs/cloudflare-pages.md)
+- [Release checklist](docs/release-checklist.md)
+- [Backup and recovery](docs/backup-and-recovery.md)
 
-For a local OmniRoute configuration, the following settings may be used:
+The daily workflow also needs a private repository that holds `agent.db`. The
+guides above list the secrets and variables it uses. Its state repository address
+is written in `.github/workflows/agent.yml`, so change it in a fork.
 
-Candidate decisions are made by the compiled OCaml executable, which must be built before running candidate inspection or LLM scoring. Python passes each stored record, including its source, to the executable and retains database access and orchestration.
+## Contribute
 
-The filter accepts opportunities that either:
-
-1. Have a sufficiently strong deterministic score and a real source description, or
-2. Have an explicitly OCaml-relevant title such as OCaml, compiler, formal methods, static analysis, or type systems.
-
-It rejects:
-- Announcement-only posts
-- Aggregate job lists
-- Weak generic title-only matches
-- Weak source-only matches
-
-The OCaml title and source rules use ASCII case-insensitive matching. This is sufficient for the current English-language signal vocabulary; it does not provide Python's full Unicode `casefold()` equivalence.
-
-### LLM Scoring
-
-LLM scoring uses the local OmniRoute OpenAI-compatible API.
-
-Set the environment variables in your shell:
-
-```bash
-export LLM_PROVIDER=omniroute
-export LLM_BASE_URL="http://localhost:20128/v1"
-export OMNIROUTE_API_KEY="your-api-key"
-export LLM_MODEL="auto/best-reasoning"
-```
-
-Replace the example API key with your actual credential. Keep credentials private and never commit secrets to Git.
-
-OmniRoute must be running and reachable at the configured address. If you use another provider, configure the corresponding environment variables supported by the implementation.
-
-Configure Telegram credentials separately if you want to enable notifications.
-
-## Running the Agent
-
-Run commands from the repository root with the Python environment activated.
-
-### Collect opportunities
-
-```bash
-PYTHONPATH=src python -m ocaml_agent.main collect
-```
-
-### Upload the public job feed to Supabase
-
-After applying the released Supabase migrations through
-`supabase/migrations/015_job_link_checks.sql` in filename order,
-set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` locally or in your CI
-secrets. Then run:
-
-```bash
-PYTHONPATH=src python -m ocaml_agent.supabase_sync
-```
-
-For the free Cloudflare Pages deployment, follow
-[`docs/cloudflare-pages.md`](docs/cloudflare-pages.md).
-
-### Calculate deterministic scores
-
-```bash
-PYTHONPATH=src python -m ocaml_agent.main deterministic-score
-```
-
-### Run LLM-assisted scoring
-
-```bash
-PYTHONPATH=src python -m ocaml_agent.main score
-```
-
-### Preview final rankings
-
-```bash
-PYTHONPATH=src python -m ocaml_agent.main rank
-```
-
-### Persist final rankings
-
-```bash
-PYTHONPATH=src python -m ocaml_agent.main rank --write
-```
-
-### Send notifications
-
-```bash
-PYTHONPATH=src python -m ocaml_agent.main notify
-```
-
-These commands reflect the intended CLI workflow. Run the command's help option if you need to confirm available arguments in your current checkout.
-
-## Automated Execution
-
-The GitHub Actions workflow supports automated execution of the opportunity discovery pipeline.
-
-The workflow can coordinate:
-
-1. Checking out the public project repository.
-2. Restoring persistent state from a private repository.
-3. Setting up Python and OCaml.
-4. Installing dependencies and building the scorer.
-5. Collecting opportunities.
-6. Filtering candidates and running LLM-assisted scoring.
-7. Calculating final rankings.
-8. Sending Telegram notifications.
-9. Saving updated state.
-
-To enable the workflow in your own fork, configure the repository secrets and variables required by your workflow file. These may include API credentials, Telegram bot credentials, and private state repository access.
-
-Never put secret values directly into workflow YAML or source code.
-
-### Worker error tracking
-
-The background workers support optional Sentry error tracking. Add `SENTRY_DSN`
-as a GitHub Actions secret to enable it in production; the workflow sets the
-environment to `production`. The integration sends no default personally
-identifiable information and records only unhandled worker failures. Without a
-DSN, the application runs normally with error tracking disabled.
-
-## Testing
-
-Run the relevant tests from the repository root:
-
-```bash
-python -m pytest
-```
-
-To run the ranking tests specifically:
-
-```bash
-python -m pytest tests/test_ranking.py
-```
-
-To run the candidate filtering tests:
-
-```bash
-python -m pytest tests/test_candidates.py
-```
-
-Tests help verify ranking behavior, filtering rules, and other project logic as the pipeline evolves.
-
-## Design Principles
-
-- **Modularity:** collectors, scoring, ranking, and notifications are separate stages.
-- **Deterministic core:** the OCaml scorer provides a distinct, testable scoring component.
-- **Practical automation:** GitHub Actions reduces the need for repeated manual execution.
-- **Persistent state:** SQLite and the private state repository support continuity between runs.
-- **Safe configuration:** credentials belong in environment variables or secret stores.
-- **Incremental development:** new collectors and ranking improvements should be testable independently.
-
-## Roadmap
-
-Potential areas for future improvement include:
-
-- Expanding and improving source coverage.
-- Adding regression tests for collectors and parsing changes.
-- Improving duplicate detection and data quality.
-- Tracking changes in job availability over time.
-- Making ranking explanations more transparent.
-- Evaluating relevance against manually reviewed examples.
-- Improving reliability and observability of automated runs.
-- Exploring a user-facing dashboard or subscription-based opportunity feed.
-
-## Why OCaml?
-
-OCaml is particularly relevant to this project because its type system and functional programming model encourage explicit data handling and composable logic.
-
-Using OCaml for deterministic scoring also provides a practical way to explore OCaml in a real software project, rather than limiting it to isolated exercises.
-
-## Contributing
-
-Contributions and suggestions are welcome.
-
-If you want to contribute:
-
-1. Fork the repository.
-2. Create a focused feature branch.
-3. Make your changes and add tests where appropriate.
-4. Run the relevant test suite.
-5. Open a pull request describing the change.
-
-For collector changes, consider how the implementation behaves when a source is unavailable or its HTML structure changes.
-
-## License
-
-Check the repository's `LICENSE` file for the applicable license terms.
+- **Know a job we missed?** Use the [form](https://ocaml-agent.pages.dev/suggest).
+- **Found a problem?** [Open an issue](https://github.com/adithn875/ocaml-opportunity-agent/issues).
+- **Changing code?** Keep the pull request small and add a test. A new source
+  must allow automated reading in its terms and `robots.txt`.
 
 ## Author
 
-**Adith N K**
-
-- GitHub: [@adithn875](https://github.com/adithn875)
-- Project: [OCaml Opportunity Agent](https://github.com/adithn875/ocaml-opportunity-agent)
-
-Built as a practical project combining OCaml, Python, automation, and functional-programming opportunity discovery.
+Adith N K, [@adithn875](https://github.com/adithn875)
