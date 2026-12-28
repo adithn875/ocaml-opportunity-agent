@@ -393,6 +393,18 @@ class UserAlertTests(unittest.TestCase):
         send_message.assert_not_called()
         supabase.upsert.assert_not_called()
 
+    def test_a_slightly_early_run_is_still_due(self):
+        current_time = datetime(2026, 12, 29, 1, tzinfo=UTC)
+
+        def due(frequency, hours):
+            checked = (current_time - timedelta(hours=hours)).isoformat()
+            return user_alerts.is_due({"last_checked_at": checked}, frequency, current_time)
+
+        self.assertTrue(due("daily", 16))
+        self.assertFalse(due("daily", 11))
+        self.assertTrue(due("weekly", 7 * 24 - 8))
+        self.assertFalse(due("weekly", 6 * 24))
+
     def test_only_jobs_listed_on_the_website_are_sent(self):
         listed = {
             "source": "Inria", "final_score": 60, "llm_score": 35,

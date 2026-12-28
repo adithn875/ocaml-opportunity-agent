@@ -2,7 +2,8 @@ name: OCaml Opportunity Agent
 
 on:
   schedule:
-    - cron: '30 1 * * *' # 1:30 AM UTC = 7:00 AM IST
+    # 11:17 PM IST. GitHub usually starts it 5 to 7 hours late, so it is ready by morning.
+    - cron: '47 17 * * *'
   workflow_dispatch:
     inputs:
       send_telegram_test:

@@ -212,7 +212,8 @@ def is_due(
 
     interval = timedelta(days=7 if frequency == "weekly" else 1)
 
-    return current_time >= last_checked + interval
+    # Daily runs start at uneven times, so a slightly early one still counts.
+    return current_time >= last_checked + interval - timedelta(hours=12)
 
 
 def is_listed(job: dict) -> bool:

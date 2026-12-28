@@ -24,7 +24,7 @@ After the first successful run and after any change to the state workflow:
 4. Keep the state repository private and restrict the
    `OCAML_AGENT_STATE_PAT` secret to the minimum repository access needed.
 
-The scheduled workflow runs daily at 01:30 UTC. A manual GitHub Actions run
+The workflow is scheduled daily at 17:47 UTC, but GitHub often starts it hours late. A manual GitHub Actions run
 creates an additional recovery point whenever it changes `agent.db`.
 
 ## Recover a previous SQLite state
