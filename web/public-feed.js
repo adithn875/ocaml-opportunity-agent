@@ -10,7 +10,7 @@ export const CARDS_PER_PAGE = 20;
 export const MAX_TAGS = 4;
 export const JOB_LIST_FIELDS = [
   "id", "source_url", "title", "company", "description", "location", "source",
-  "posted_date", "last_seen_at", "tags", "employment_type", "final_score", "first_seen",
+  "posted_date", "last_seen_at", "tags", "employment_type", "llm_score", "final_score", "first_seen",
 ].join(", ");
 
 const NO_DESCRIPTION = "No description provided. See the original listing.";

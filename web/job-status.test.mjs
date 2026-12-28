@@ -41,6 +41,17 @@ test("agent-search rows are never listed", () => {
   assert.equal(isListed({ source: null }), true);
 });
 
+test("clearly off-topic roles are not listed, unless there was nothing to judge", () => {
+  const role = (llm_score, description = "Trade options.") => isListed({ source: "Jane Street", llm_score, description });
+  assert.equal(role(34), false);
+  assert.equal(role(0), false);
+  assert.equal(role(35), true);
+  assert.equal(role(90), true);
+  assert.equal(role(null), true);
+  assert.equal(role(0, null), true);
+  assert.equal(role(0, "  "), true);
+});
+
 test("date labels say only what is known", () => {
   const dates = { first_seen: "2026-10-04T10:44:00+00:00", last_seen_at: "2026-12-27T07:40:20+00:00" };
   assert.equal(

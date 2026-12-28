@@ -2,6 +2,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const FEED_MAX_AGE_DAYS = 180;
 export const SOURCE_MAX_AGE_DAYS = 7;
+export const MIN_RELEVANCE = 35;
 export const HIDDEN_SOURCE_PREFIX = "agent-search:";
 
 // These feeds keep old posts forever, so being seen in them says nothing about
@@ -22,8 +23,14 @@ export function formatDate(date) {
   });
 }
 
+// Without a description, a low score only means there was nothing to judge.
+function isOffTopic(job) {
+  return typeof job.llm_score === "number" && job.llm_score < MIN_RELEVANCE
+    && Boolean((job.description || "").trim());
+}
+
 export function isListed(job) {
-  return !(job.source || "").startsWith(HIDDEN_SOURCE_PREFIX);
+  return !(job.source || "").startsWith(HIDDEN_SOURCE_PREFIX) && !isOffTopic(job);
 }
 
 export function isCurrent(job, now) {
