@@ -14,6 +14,8 @@ from . import inria_collector
 from . import trustinsoft_collector
 from . import framac_collector
 from . import fp_launchpad_collector
+from . import types_collector
+from . import employer_boards_collector
 
 
 DB_PATH = Path("data/agent.db")
@@ -156,6 +158,8 @@ def main():
         )),
 
         ("FP Launchpad", fp_launchpad_collector.main),
+        ("TYPES/announce", types_collector.main),
+        ("Employer job feeds", employer_boards_collector.main),
     ]
 
     results = []

@@ -23,7 +23,7 @@ CONFIRM_AFTER = timedelta(days=1)
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 # Threads here stay online for years, whether or not the job is still open.
-FORUM_HOSTS = {"discuss.ocaml.org", "news.ycombinator.com"}
+FORUM_HOSTS = {"discuss.ocaml.org", "news.ycombinator.com", "lists.seas.upenn.edu"}
 
 # Inria answers "200 OK" for a removed offer.
 REMOVED_PHRASES = (

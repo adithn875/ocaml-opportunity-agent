@@ -95,7 +95,7 @@ input:focus, select:focus, textarea:focus {
   text-decoration: none;
 }
 
-nav { display: flex; gap: 1.25rem; font-size: 0.92rem; }
+nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 0.92rem; }
 nav a { text-decoration: none; }
 
 .auth-panel { justify-self: end; font-family: system-ui, sans-serif; font-size: 0.78rem; }
@@ -204,6 +204,10 @@ h3 { font-size: 0.92rem; margin: 2.5rem 0 0.75rem; text-transform: uppercase; le
 .policy-page .wordmark { display: inline-block; margin-bottom: 4rem; }
 .policy-page h1 { font-size: clamp(2.2rem, 5vw, 4rem); }
 .policy-page h2 { margin-top: 2.25rem; }
+.policy-page li { margin-bottom: 0.35rem; }
+.suggest-form { display: grid; gap: 1rem; max-width: 36rem; margin-top: 1.5rem; font-family: system-ui, sans-serif; font-size: 0.9rem; }
+.suggest-form label { display: grid; gap: 0.33rem; }
+.suggest-form button { width: fit-content; }
 .account-section > p:not(.section-kicker) { color: var(--muted); }
 .account-section form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; font-family: system-ui, sans-serif; font-size: 0.86rem; }
 .telegram-alerts { margin-top: 2rem; font-family: system-ui, sans-serif; font-size: 0.86rem; }

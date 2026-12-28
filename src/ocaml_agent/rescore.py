@@ -16,8 +16,12 @@ DB_PATH = Path("data/agent.db")
 
 # The same rules as web/job-status.js. These feeds keep old posts forever, so
 # only the posting date says whether a role is current.
-FEED_SOURCES = {"OCaml Discuss Jobs", "OCaml.org jobs"}
-FEED_MAX_AGE = timedelta(days=180)
+FEED_MAX_AGES = {
+    "OCaml Discuss Jobs": timedelta(days=180),
+    "OCaml.org jobs": timedelta(days=180),
+    "TYPES/announce": timedelta(days=60),
+    "Suggested": timedelta(days=60),
+}
 SOURCE_MAX_AGE = timedelta(days=7)
 
 MAX_ATTEMPTS = 6
@@ -50,11 +54,11 @@ def parse_date(value):
 def is_current(job, now):
     if (job["source"] or "").startswith("agent-search:"):
         return False
-    is_feed = job["source"] in FEED_SOURCES
+    is_feed = job["source"] in FEED_MAX_AGES
     date = parse_date(
         job["posted_date"] if is_feed else job["last_seen"] or job["first_seen"]
     )
-    max_age = FEED_MAX_AGE if is_feed else SOURCE_MAX_AGE
+    max_age = FEED_MAX_AGES[job["source"]] if is_feed else SOURCE_MAX_AGE
     return date is not None and now - date <= max_age
 
 

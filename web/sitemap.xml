@@ -2,4 +2,6 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://ocaml-agent.pages.dev/</loc></url>
   <url><loc>https://ocaml-agent.pages.dev/privacy</loc></url>
+  <url><loc>https://ocaml-agent.pages.dev/paid-open-source</loc></url>
+  <url><loc>https://ocaml-agent.pages.dev/suggest</loc></url>
 </urlset>

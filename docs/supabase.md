@@ -21,8 +21,9 @@ the Phase 2 web application.
 
 The `jobs` table is publicly readable. Profiles, saved jobs, feedback,
 application tracking, and alert preferences are restricted to the signed-in
-user by Row Level Security policies. Employer submissions require sign-in and
-remain pending until reviewed in the Supabase dashboard.
+user by Row Level Security policies. Anyone can suggest a job without an
+account. Suggestions cannot be read publicly, and stay pending until an
+administrator approves them on `admin.html`. The next daily run then adds them.
 
 Before every sync, the collector checks that all required `jobs` and
 `source_runs` columns are available through the Supabase Data API. Temporary

@@ -45,7 +45,7 @@ export function createAdminDashboard({ client, ui, renderDashboard }) {
       let reports;
       try {
         [submissions, runs, reports] = await Promise.all([
-          client.from("employer_submissions").select("id, title, company, source_url, location, created_at").eq("status", "pending").order("created_at"),
+          client.from("employer_submissions").select("id, title, company, source_url, location, description, created_at").eq("status", "pending").order("created_at"),
           client.from("source_runs").select("source, started_at, status, new_items, error").order("started_at", { ascending: false }).limit(50),
           client.from("job_reports").select("id, report_type, created_at, job:jobs(title, company, source_url)").eq("status", "pending").order("created_at"),
         ]);

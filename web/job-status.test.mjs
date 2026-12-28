@@ -63,6 +63,19 @@ test("a closed job is never current, and its page is not called online", () => {
   assert.doesNotMatch(dateLabel({ ...job, source: "CEA / Frama-C" }), /online/);
 });
 
+test("mailing-list posts stop being current after two months", () => {
+  const post = (days) => ({ source: "TYPES/announce", posted_date: daysAgo(days), last_seen_at: daysAgo(0) });
+  assert.equal(isCurrent(post(59), NOW), true);
+  assert.equal(isCurrent(post(61), NOW), false);
+  assert.doesNotMatch(dateLabel(post(1)), /Listed at source/);
+});
+
+test("an approved suggestion is listed whatever its score", () => {
+  const job = { source: "Suggested", llm_score: 5, description: "Text" };
+  assert.equal(isListed(job), true);
+  assert.equal(isListed({ ...job, source: "Jane Street" }), false);
+});
+
 test("date labels say only what is known", () => {
   const dates = { first_seen: "2026-10-04T10:44:00+00:00", last_seen_at: "2026-12-27T07:40:20+00:00" };
   assert.equal(

@@ -66,6 +66,12 @@ function renderDashboard({ submissions, runs, reports }) {
   renderAdminRows(pendingSubmissions, submissions, "No pending submissions.", (submission) => {
     const row = document.createElement("div"); row.className = "admin-row";
     row.append(externalLink(`${submission.title} — ${submission.company}`, submission.source_url), document.createTextNode(` · ${submission.location || "No location"} `));
+    if (submission.description) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary"); summary.textContent = "Description";
+      details.append(summary, document.createTextNode(submission.description));
+      row.append(details);
+    }
     row.append(actionButton("Approve", () => updateSubmission(submission.id, "approved")), actionButton("Reject", () => updateSubmission(submission.id, "rejected")));
     return row;
   });

@@ -222,6 +222,8 @@ def is_listed(job: dict) -> bool:
         return False
     if (job.get("source") or "").startswith("agent-search:"):
         return False
+    if job.get("source") == "Suggested":
+        return True
     relevance = job.get("llm_score")
     has_description = bool((job.get("description") or "").strip())
     return relevance is None or relevance >= MIN_RELEVANCE or not has_description

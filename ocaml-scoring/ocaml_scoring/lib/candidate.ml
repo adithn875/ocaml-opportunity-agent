@@ -87,6 +87,10 @@ let decide job =
       reject (source ^ " listing has no description")
   else if source = "ocaml.org jobs" then
     accept "OCaml.org Jobs listing eligible for LLM review"
+  else if source = "suggested" then
+    accept "suggestion approved by the site owner"
+  else if source = "types/announce" && job.score > 0.0 && description_present
+  then accept "programming-language research post for LLM review"
   else if signals <> [] then
     accept
       ("explicit OCaml-relevant title signal: " ^ String.concat ", " signals)

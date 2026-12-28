@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f3eb" />
+    <title>Suggest a job — OCaml Jobs</title>
+    <meta name="description" content="Suggest an OCaml, compiler, programming language or formal methods job. No account needed." />
+    <link rel="canonical" href="https://ocaml-agent.pages.dev/suggest" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="site-shell policy-page">
+      <a class="wordmark" href="index.html">OCaml Jobs</a>
+      <p class="section-kicker">Suggest a job</p>
+      <h1>Know a job we missed?</h1>
+      <p>
+        Send any role in OCaml, compilers, programming languages or formal
+        methods. No account is needed. We check every suggestion before it
+        appears, so please link to the original job page.
+      </p>
+      <form id="suggest-form" class="suggest-form">
+        <label>Job title <input name="title" required minlength="3" maxlength="200" autocomplete="off" /></label>
+        <label>Company or university <input name="company" required minlength="2" maxlength="200" autocomplete="off" /></label>
+        <label>Link to the job page <input name="source_url" type="url" required maxlength="500" pattern="[Hh][Tt][Tt][Pp][Ss]?://.+" title="A link that starts with https://" placeholder="https://" autocomplete="off" /></label>
+        <label>Location (optional) <input name="location" maxlength="200" placeholder="Paris, remote…" autocomplete="off" /></label>
+        <label>Description (optional) <textarea name="description" rows="5" maxlength="10000"></textarea></label>
+        <button type="submit">Send suggestion</button>
+      </form>
+      <p id="message" role="status"></p>
+      <p><a href="index.html">See the current roles</a> · <a href="privacy.html">Privacy</a></p>
+    </main>
+    <script src="config.js"></script>
+    <script type="module" src="suggest.js"></script>
+    <script type="module" src="analytics.js"></script>
+  </body>
+</html>

@@ -4,11 +4,13 @@ const SOURCE_NAMES = {
   "OCaml Discuss Jobs": "OCaml Discuss",
   "OCaml.org jobs": "OCaml.org",
   "HN Who's Hiring": "Hacker News",
+  Suggested: "Suggested by a visitor",
 };
 
 const BOARD_HOSTS = {
   "discuss.ocaml.org": "OCaml Discuss",
   "news.ycombinator.com": "Hacker News",
+  "lists.seas.upenn.edu": "TYPES/announce",
 };
 
 const LOCATION_CODES = {
@@ -61,7 +63,7 @@ export function jobType(job) {
   const title = job.title || "";
   if (job.employment_type === "event") return "Event";
   if (job.employment_type === "intern" || /\b(intern|internship|stage)\b/i.test(title)) return "Internship";
-  if (/phd|post-?doc|doctorant/i.test(title)) return "Research";
+  if (/phd|post-?doc|doctora|professor|faculty|tenure|studentship|fellow/i.test(title)) return "Research";
   return "Job";
 }
 
