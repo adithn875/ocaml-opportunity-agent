@@ -32,6 +32,11 @@ else:
 # Saved with every score, so a rescore can tell which rows used older instructions.
 SCORED_BY = f"{MODEL} (instructions 2)"
 
+MAX_ATTEMPTS = 6
+DEFAULT_WAIT_SECONDS = 30
+# Per-minute limits clear within a minute. A longer wait means a daily limit.
+MAX_WAIT_SECONDS = 120
+
 
 def build_payload(job):
     # JSON keeps the job text inside its quotes, whatever it contains.
@@ -123,22 +128,35 @@ def request_completion(payload):
         return json.loads(response.read())
 
 
-def complete_with_backoff(payload):
-    # Retry logic for rate limiting (HTTP 429)
-    for attempt in range(3):
+class DailyLimitReached(Exception):
+    """The provider will not accept more requests for a long time."""
+
+
+def retry_after_seconds(error):
+    try:
+        return max(float(error.headers["Retry-After"]), 1)
+    except (KeyError, TypeError, ValueError):
+        return DEFAULT_WAIT_SECONDS
+
+
+def complete_patiently(payload):
+    """Send one request, waiting as long as the provider asks between attempts."""
+    for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             return request_completion(payload)
-        except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 2:
-                # Rate limited - wait with exponential backoff
-                wait_time = (2 ** attempt) + 1  # 1, 3 seconds
-                print(f"    Rate limited (429), waiting {wait_time}s before retry...")
-                time.sleep(wait_time)
-                continue
-            raise  # Re-raise if not 429 or out of retries
+        except urllib.error.HTTPError as error:
+            if error.code != 429:
+                raise
+            wait = retry_after_seconds(error)
+            if wait > MAX_WAIT_SECONDS:
+                raise DailyLimitReached(f"asked to wait {wait:.0f}s") from error
+            if attempt == MAX_ATTEMPTS:
+                raise
+            print(f"    Rate limited, waiting {wait:.0f}s...", flush=True)
+            time.sleep(wait)
 
 
-def score_job(job, complete=complete_with_backoff):
+def score_job(job, complete=complete_patiently):
     data = complete(build_payload(job))
     content = data["choices"][0]["message"]["content"].strip()
 
@@ -240,6 +258,9 @@ def main():
                     technical_reason,
                     practicality_reason,
                 ) = score_job(job)
+            except DailyLimitReached as limit:
+                print(f"::warning::Daily limit reached ({limit}). The next run continues.")
+                break
             except urllib.error.HTTPError as error:
                 print(
                     f'SKIP {job["id"]}: {job["title"]} - '
@@ -262,6 +283,9 @@ def main():
                         technical_reason,
                         practicality_reason,
                     ) = score_job(job)
+                except DailyLimitReached as limit:
+                    print(f"::warning::Daily limit reached ({limit}). The next run continues.")
+                    break
                 except (
                     ValueError,
                     KeyError,

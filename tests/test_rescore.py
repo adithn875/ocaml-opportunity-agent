@@ -213,7 +213,7 @@ class RetryAfterTests(unittest.TestCase):
     def complete(self, *results):
         with (
             patch.object(llm_score, "request_completion", side_effect=results),
-            patch.object(rescore.time, "sleep") as sleep,
+            patch.object(llm_score.time, "sleep") as sleep,
             redirect_stdout(io.StringIO()),
         ):
             try:
@@ -229,7 +229,7 @@ class RetryAfterTests(unittest.TestCase):
 
     def test_waits_a_default_time_without_the_header(self):
         self.assertEqual(
-            self.complete(rate_limited(), "done"), ("done", [rescore.DEFAULT_WAIT_SECONDS])
+            self.complete(rate_limited(), "done"), ("done", [llm_score.DEFAULT_WAIT_SECONDS])
         )
 
     def test_a_long_wait_is_a_daily_limit(self):
@@ -238,8 +238,8 @@ class RetryAfterTests(unittest.TestCase):
     def test_other_errors_and_endless_limits_are_not_retried_forever(self):
         server_error = urllib.error.HTTPError("https://example.com", 500, "Error", {}, None)
         self.assertEqual(self.complete(server_error), (urllib.error.HTTPError, []))
-        error, waits = self.complete(*[rate_limited("5")] * rescore.MAX_ATTEMPTS)
-        self.assertEqual((error, len(waits)), (urllib.error.HTTPError, rescore.MAX_ATTEMPTS - 1))
+        error, waits = self.complete(*[rate_limited("5")] * llm_score.MAX_ATTEMPTS)
+        self.assertEqual((error, len(waits)), (urllib.error.HTTPError, llm_score.MAX_ATTEMPTS - 1))
 
 
 class PromptTests(unittest.TestCase):

@@ -1,8 +1,10 @@
 import io
+import json
 import sqlite3
 import sys
 import tempfile
 import unittest
+import urllib.error
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -42,6 +44,28 @@ class LlmSummaryTests(unittest.TestCase):
             ):
                 llm_score.main()
         return output.getvalue()
+
+    def test_daily_limit_stops_scoring_and_keeps_earlier_scores(self):
+        limit = llm_score.DailyLimitReached("asked to wait 900s")
+        for results in ([SCORES, limit], [SCORES, ValueError("bad JSON"), limit]):
+            output = self.run_scoring([self.ELIGIBLE] * 3, side_effect=results)
+            self.assertIn("Daily limit reached (asked to wait 900s)", output)
+            self.assertIn("Scored: 1", output)
+            self.assertIn("Failed: 2", output)
+
+    def test_the_daily_run_waits_as_long_as_the_provider_asks(self):
+        busy = urllib.error.HTTPError("https://example.com", 429, "Busy", {"Retry-After": "41"}, None)
+        answer = {"choices": [{"message": {"content": json.dumps({
+            "technical_score": 90, "practicality_score": 80, "classification": "Target",
+            "technical_reason": "OCaml", "practicality_reason": "Suitable",
+        })}}]}
+        job = dict.fromkeys(("title", "company", "location", "description"), "x")
+        with (
+            patch.object(llm_score, "request_completion", side_effect=[busy, busy, busy, answer]),
+            patch.object(llm_score.time, "sleep") as sleep,
+        ):
+            self.assertEqual(llm_score.score_job(job), SCORES)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [41, 41, 41])
 
     def test_summary_counts_jobs_and_groups_reasons(self):
         output = self.run_scoring(

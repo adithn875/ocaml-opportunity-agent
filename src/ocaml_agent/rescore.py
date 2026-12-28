@@ -2,13 +2,12 @@
 
 import argparse
 import sqlite3
-import time
-import urllib.error
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from . import llm_score
+from .llm_score import DailyLimitReached, complete_patiently
 from .ocaml_ranking import calculate_final_score
 from .score_jobs import score_job as deterministic_score
 
@@ -24,17 +23,7 @@ FEED_MAX_AGES = {
 }
 SOURCE_MAX_AGE = timedelta(days=7)
 
-MAX_ATTEMPTS = 6
-DEFAULT_WAIT_SECONDS = 30
-# Per-minute limits clear within a minute. A longer wait means a daily limit.
-MAX_WAIT_SECONDS = 120
-
-
 REASONS = ("requested", "contradictory", "current", "newly eligible")
-
-
-class DailyLimitReached(Exception):
-    """The provider will not accept more requests for a long time."""
 
 
 def parse_date(value):
@@ -107,30 +96,6 @@ def select_jobs(connection, now, requested=()):
         selected,
         key=lambda item: (not is_current(item[1], now), REASONS.index(item[0])),
     )
-
-
-def retry_after_seconds(error):
-    try:
-        return max(float(error.headers["Retry-After"]), 1)
-    except (KeyError, TypeError, ValueError):
-        return DEFAULT_WAIT_SECONDS
-
-
-def complete_patiently(payload):
-    """Send one request, waiting as long as the provider asks between attempts."""
-    for attempt in range(1, MAX_ATTEMPTS + 1):
-        try:
-            return llm_score.request_completion(payload)
-        except urllib.error.HTTPError as error:
-            if error.code != 429:
-                raise
-            wait = retry_after_seconds(error)
-            if wait > MAX_WAIT_SECONDS:
-                raise DailyLimitReached(f"asked to wait {wait:.0f}s") from error
-            if attempt == MAX_ATTEMPTS:
-                raise
-            print(f"    Rate limited, waiting {wait:.0f}s...", flush=True)
-            time.sleep(wait)
 
 
 def label(job):
