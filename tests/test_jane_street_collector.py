@@ -106,17 +106,77 @@ class JaneStreetFilterTests(unittest.TestCase):
                 overview="Support Windows hosts; the company also uses OCaml.",
             ),
             job(
-                position="Software Engineer",
+                position="Windows Engineer",
                 overview=(
-                    "Build reliable internal web services. We use OCaml as "
-                    "our primary development language."
+                    "You'll also learn how we use OCaml (our primary development "
+                    "language), F#, and PowerShell in our day-to-day work."
                 ),
+            ),
+            job(
+                position="Linux Engineer",
+                overview="Have a willingness to learn OCaml, our language of choice.",
+            ),
+            job(
+                position="Trading Desk Operations Engineer",
+                overview="Our curriculum covers languages from Bash to OCaml.",
+            ),
+            job(
+                position="Software Engineer",
+                overview="Build reliable internal web services in Python.",
             ),
         )
 
         for record in examples:
             with self.subTest(record=record):
                 self.assertFalse(is_ocaml_job(record))
+
+    def test_roles_that_write_ocaml_are_accepted(self):
+        examples = (
+            job(
+                position="Software Engineer",
+                overview=(
+                    "We are big believers in functional programming and use OCaml, "
+                    "a statically typed functional programming language, as our "
+                    "primary tool."
+                ),
+            ),
+            job(
+                position="Software Engineer",
+                overview="Learn how we use OCaml (our primary development language).",
+            ),
+            job(
+                position="Production Engineer",
+                overview=(
+                    "We split our time between OCaml software development project "
+                    "work and a support rotation."
+                ),
+            ),
+            job(
+                position="Hardware Engineer (FPGA/ASIC)",
+                overview="Your work will predominantly involve OCaml & Hardcaml.",
+            ),
+            job(
+                position="Low-Latency Engineer",
+                overview="We build systems primarily in OCaml with some C.",
+            ),
+            job(
+                position="Data Engineer",
+                overview="You’ll write Python, SQL, and OCaml.",
+            ),
+        )
+
+        for record in examples:
+            with self.subTest(record=record):
+                self.assertTrue(is_ocaml_job(record))
+
+    def test_overview_text_keeps_nested_text(self):
+        self.assertEqual(
+            jane_street_collector.overview_text(
+                job(overview="<p><span>Uses <b>OCaml</b>, daily.<br></span></p><li>R&amp;D</li>")
+            ),
+            "Uses OCaml, daily. R&D",
+        )
+        self.assertEqual(jane_street_collector.overview_text(job()), "")
 
     def test_explicit_programming_language_work_overrides_a_broad_title(self):
         self.assertTrue(
@@ -277,6 +337,25 @@ class JaneStreetRefreshTests(unittest.TestCase):
         after = self.rows()[0]
         self.assertNotEqual(after.pop("last_seen"), before.pop("last_seen"))
         self.assertEqual(after, before)
+
+    def test_save_updates_the_description_and_keeps_the_scores(self):
+        parsed = {
+            "url": self.POSITION_URL.format(10), "title": "Production Engineer",
+            "company": "Jane Street", "location": "NYC", "source": "Jane Street",
+            "description": "Cut",
+        }
+        overview = "<p><span>OCaml software development</span> work</p>"
+        with patch.object(jane_street_collector, "fetch_position", return_value=parsed):
+            collected = self.collect([job("Production Engineer", overview, id=10)], [10])
+        jane_street_collector.save_jobs(collected)
+
+        after = self.rows()[0]
+        self.assertEqual(after["description"], "OCaml software development work")
+        self.assertEqual((after["score"], after["llm_score"], after["final_score"]), (61, 42, 55))
+
+        # An empty description never replaces a stored one.
+        jane_street_collector.save_jobs([{**parsed, "description": ""}])
+        self.assertEqual(self.rows()[0]["description"], after["description"])
 
     def test_failed_or_empty_discovery_refreshes_nothing(self):
         before = self.rows()

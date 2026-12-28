@@ -1,3 +1,4 @@
+import html
 import json
 import re
 import sqlite3
@@ -67,6 +68,19 @@ OCAML_ENGINEERING_SIGNALS = (
     r"\b(?:software|codebase|libraries?|tooling|tools|systems?)\b",
     r"\b(?:develop|build|implement|maintain|write|engineer)\w*"
     r"(?:[^\w.]+\w+){0,6}[^\w.]+\b(?:ocaml|oxcaml)\b",
+)
+
+# Statements that the person writes OCaml. These win over any title.
+WRITES_OCAML_SIGNALS = (
+    r"\bocaml software development\b",
+    r"\bpredominantly involve (?:ocaml|hardcaml)\b",
+    r"\b(?:we build|you['’]ll write)\b[^.]{0,40}\bocaml\b",
+)
+
+# Every kind of role mentions the firm's primary language, so this counts only
+# for software engineers, who are the people using it.
+PRIMARY_LANGUAGE_SIGNALS = (
+    r"\bocaml\b[^.]{0,80}\bprimary (?:tool|(?:development )?language)\b",
 )
 
 UNRELATED_TITLE_SIGNALS = (
@@ -189,6 +203,9 @@ def is_ocaml_job(job):
     if _matches_any(title, TITLE_SIGNALS):
         return True
 
+    if _matches_any(overview, WRITES_OCAML_SIGNALS):
+        return True
+
     # "Static analysis" can concern hardware rather than programs, so a title
     # with that phrase needs an overview that makes the programming context
     # explicit.
@@ -203,7 +220,20 @@ def is_ocaml_job(job):
             _has_program_analysis_context(title, overview)
         )
 
+    if re.search(r"\bsoftware engineer\b", title, re.IGNORECASE) and _matches_any(
+        overview, PRIMARY_LANGUAGE_SIGNALS
+    ):
+        return True
+
     return _has_substantive_overview_relevance(title, overview)
+
+
+def overview_text(job):
+    """Return the feed's full HTML description as plain text."""
+    text = _text_field(job, "overview")
+    text = re.sub(r"</?(?:p|br|li|ul|ol|div|h\d)\b[^>]*>", " ", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    return " ".join(html.unescape(text).split())
 
 
 def fetch_position(url):
@@ -352,6 +382,8 @@ def collect_ocaml_jobs():
         parsed = fetch_position(position_url)
 
         if parsed:
+            # The page parser misses text inside nested tags.
+            parsed["description"] = overview_text(job) or parsed["description"]
             collected.append(parsed)
 
     if ocaml_jobs and not collected:
@@ -365,8 +397,7 @@ def save_jobs(jobs):
     Save collected jobs into the existing SQLite database.
 
     canonical_url is the Jane Street position URL. Existing
-    records retain their metadata while missing descriptions are
-    filled from the current source page.
+    records retain their metadata, while descriptions follow the source.
     """
     DB_PATH.parent.mkdir(
         parents=True,
@@ -392,12 +423,10 @@ def save_jobs(jobs):
             )
             VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(canonical_url) DO UPDATE SET
-                description = CASE
-                    WHEN NULLIF(TRIM(seen_items.description), '') IS NULL
-                     AND NULLIF(TRIM(excluded.description), '') IS NOT NULL
-                    THEN excluded.description
-                    ELSE seen_items.description
-                END,
+                description = COALESCE(
+                    NULLIF(TRIM(excluded.description), ''),
+                    seen_items.description
+                ),
                 last_seen = CURRENT_TIMESTAMP
             """,
             (
