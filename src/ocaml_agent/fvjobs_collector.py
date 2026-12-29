@@ -1,0 +1,110 @@
+"""Collect OCaml and Rocq roles from FVjobs, a community board for formal verification.
+
+Its job data is in the public domain (CC0), and it publishes one file for reuse:
+https://github.com/typetheoryforall/FVjobs/blob/main/DATA-LICENSE.md
+"""
+
+import re
+import sqlite3
+from datetime import date, timedelta
+from pathlib import Path
+
+import requests
+
+SOURCE = "FVjobs"
+DATA_URL = "https://jobs.typetheoryforall.com/jobs.json"
+USER_AGENT = "job-list-reader/1.0"
+
+DB_PATH = Path("data/agent.db")
+
+RELEVANT = re.compile(r"\b(?:ocaml|rocq|coq)\b", re.IGNORECASE)
+# FVjobs keeps an entry until somebody reports it, so ignore the neglected ones.
+MAX_CHECK_AGE = timedelta(days=30)
+MAX_POST_AGE = timedelta(days=2 * 365)
+
+
+def url_key(url):
+    """Return the same key for different links to one job.
+
+    Employers use several addresses for a job, such as /fr/ and /en/ pages, but
+    the last part is usually its number. Without a number, compare the whole link.
+    """
+    path = url.lower().split("?")[0].split("#")[0].rstrip("/")
+    last = path.rsplit("/", 1)[-1]
+    return last if len(last) >= 7 and re.search(r"\d", last) else url.lower().rstrip("/")
+
+
+def fetch_entries():
+    response = requests.get(DATA_URL, headers={"User-Agent": USER_AGENT}, timeout=30)
+    response.raise_for_status()
+    return response.json()["jobs"]
+
+
+def is_wanted(entry, today):
+    """Keep OCaml and Rocq roles that somebody has checked recently."""
+    text = " ".join((entry["role"], entry.get("notes") or "", *entry["stack"]))
+    posted = entry.get("posted")
+    return (
+        RELEVANT.search(text) is not None
+        and entry["url"].startswith("https://")
+        and today - date.fromisoformat(entry["last_verified"]) <= MAX_CHECK_AGE
+        and (not posted or today - date.fromisoformat(posted) <= MAX_POST_AGE)
+    )
+
+
+def parse_entry(entry):
+    """Convert one entry to the columns stored in SQLite."""
+    return {
+        "url": entry["url"],
+        "title": " ".join(entry["role"].split()),
+        "company": entry["company"],
+        "location": entry["location"],
+        "remote": entry["remote"],
+        "posted_date": entry.get("posted"),
+        "description": "\n\n".join(filter(None, (
+            entry.get("notes"),
+            f"Tools and topics: {', '.join(entry['stack'])}.",
+            "Summary by FVjobs. Read the original listing for the full description.",
+        ))),
+    }
+
+
+def collect_jobs(today):
+    entries = fetch_entries()
+    if not entries:
+        raise RuntimeError("the FVjobs file has no jobs")
+    return [parse_entry(entry) for entry in entries if is_wanted(entry, today)]
+
+
+def save_jobs(jobs):
+    """Insert new roles and refresh known ones. A role from another source is left alone."""
+    con = sqlite3.connect(DB_PATH)
+    known = {
+        url_key(url) for (url,) in con.execute(
+            "SELECT canonical_url FROM seen_items WHERE source != ?", (SOURCE,)
+        )
+    }
+    new_to_us = [job for job in jobs if url_key(job["url"]) not in known]
+    con.executemany(
+        """
+        INSERT INTO seen_items (
+            canonical_url, title, company, location, remote, posted_date, source, description
+        )
+        VALUES (:url, :title, :company, :location, :remote, :posted_date, 'FVjobs', :description)
+        ON CONFLICT(canonical_url) DO UPDATE SET
+            description = excluded.description,
+            last_seen = CURRENT_TIMESTAMP
+        """,
+        new_to_us,
+    )
+    con.commit()
+    con.close()
+    print(f"FVjobs: {len(jobs)} relevant roles, {len(jobs) - len(new_to_us)} already listed elsewhere")
+
+
+def main():
+    save_jobs(collect_jobs(date.today()))
+
+
+if __name__ == "__main__":
+    main()

@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import requests
 
-from ocaml_agent import db, employer_boards_collector, suggestions, types_collector
+from ocaml_agent import db, employer_boards_collector, fvjobs_collector, suggestions, types_collector
 from ocaml_agent.candidates import decide
 from ocaml_agent.user_alerts import is_listed
 
@@ -139,6 +139,63 @@ class EmployerBoardTests(TemporaryDatabase):
         with patch.object(employer_boards_collector, "fetch_board", side_effect=requests.ConnectionError):
             with self.assertRaises(RuntimeError):
                 employer_boards_collector.collect_jobs()
+
+
+class FVjobsTests(TemporaryDatabase):
+    module = fvjobs_collector
+
+    ENTRY = {
+        "company": "A", "role": "Proof Engineer", "url": "https://example.org/jobs/1234567",
+        "location": "Paris", "remote": "hybrid", "stack": ["Lean", "Rocq"],
+        "notes": "Proves a compiler correct.", "posted": "2026-12-01", "last_verified": "2026-12-27",
+    }
+
+    def collect(self, *changes):
+        entries = [{**self.ENTRY, **change} for change in changes]
+        with patch.object(fvjobs_collector, "fetch_entries", return_value=entries):
+            fvjobs_collector.save_jobs(fvjobs_collector.collect_jobs(NOW.date()))
+
+    def test_only_checked_ocaml_and_rocq_roles_are_saved(self):
+        roles = (
+            {},
+            {"url": "https://example.org/2", "stack": ["Lean", "SMT"]},
+            {"url": "https://example.org/3", "last_verified": "2026-11-02"},
+            {"url": "https://example.org/4", "posted": "2022-07-30"},
+            {"url": "javascript:alert(1)"},
+            {"url": "https://example.org/5", "stack": ["SMT"], "notes": "Uses OCaml.", "posted": None},
+        )
+        self.collect(*roles)
+        self.collect(*roles)
+        self.assertEqual(self.rows("title, company, location, remote, posted_date, source, description"), [
+            ("Proof Engineer", "A", "Paris", "hybrid", "2026-12-01", "FVjobs",
+             "Proves a compiler correct.\n\nTools and topics: Lean, Rocq.\n\n"
+             "Summary by FVjobs. Read the original listing for the full description."),
+            ("Proof Engineer", "A", "Paris", "hybrid", None, "FVjobs",
+             "Uses OCaml.\n\nTools and topics: SMT.\n\n"
+             "Summary by FVjobs. Read the original listing for the full description."),
+        ])
+
+    def test_a_role_from_another_source_is_not_added_or_changed(self):
+        self.connection.execute(
+            "INSERT INTO seen_items (canonical_url, title, source) VALUES (?, 'Kept', 'A')",
+            ("https://example.org/position/1234567/",),
+        )
+        self.connection.commit()
+        self.collect({}, {"url": "https://example.org/position/1234567/"})
+        self.assertEqual(self.rows("title, source"), [("Kept", "A")])
+
+    def test_links_to_one_job_share_a_key(self):
+        key = fvjobs_collector.url_key
+        self.assertEqual(
+            key("https://jobs.inria.fr/public/classic/en/offres/2026-10703"),
+            key("https://jobs.inria.fr/public/classic/fr/offres/2026-10703"),
+        )
+        self.assertNotEqual(key("https://a.org/careers/"), key("https://b.org/careers/"))
+        self.assertNotEqual(key("https://a.org/job?id=1"), key("https://a.org/job?id=2"))
+
+    def test_an_empty_file_is_an_error(self):
+        with self.assertRaises(RuntimeError):
+            self.collect()
 
 
 class SuggestionTests(TemporaryDatabase):

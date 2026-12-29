@@ -94,7 +94,9 @@ export function dateLabel(job, now) {
   if (posted && !days) labels.push(`Posted ${formatDate(posted)}`);
   // An old "Found" date would make a job that is still listed look out of date.
   else if (found && (!listed || now - found <= NEWLY_FOUND_DAYS * DAY_MS)) labels.push(`Found ${formatDate(found)}`);
-  if (listed) labels.push(`${isCurrent(job, now) ? "Still" : "Last"} listed on ${formatDate(seen)}`);
+  // FVjobs is another board: being listed there does not mean the employer still lists it.
+  const where = job.source === "FVjobs" ? "on FVjobs, " : "on ";
+  if (listed) labels.push(`${isCurrent(job, now) ? "Still" : "Last"} listed ${where}${formatDate(seen)}`);
   const deadline = parseDate(job.deadline);
   if (deadline && !days) labels.push(`Deadline ${formatDate(deadline)}`);
   const online = parseDate(job.link_ok_at);

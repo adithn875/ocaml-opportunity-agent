@@ -141,3 +141,9 @@ test("a new job shows when it was found, and a job that left its source does not
   assert.match(dateLabel(job, NOW), /^Found .+ · Still listed on /);
   assert.match(dateLabel({ ...job, first_seen: daysAgo(60), last_seen_at: daysAgo(30) }, NOW), /^Last listed on /);
 });
+
+test("a role from FVjobs says where it is still listed", () => {
+  const job = { source: "FVjobs", posted_date: "2026-12-01", last_seen_at: "2026-12-28T03:00:00+00:00" };
+  const now = Date.parse("2026-12-28T12:00:00Z");
+  assert.equal(dateLabel(job, now), "Posted 1 Dec 2026 · Still listed on FVjobs, 28 Dec 2026");
+});

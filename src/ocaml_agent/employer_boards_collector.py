@@ -23,6 +23,9 @@ BOARDS = (
     ("Semgrep", "ashby", "semgrep"),
     ("Trilitech", "ashby", "trilitech"),
     ("Tweag", "greenhouse", "tweag"),
+    ("Ahrefs", "greenhouse", "ahrefsjobs"),
+    ("Kronus", "ashby", "kronus"),
+    ("Obsidian Systems", "ashby", "obsidiansystems"),
 )
 
 DB_PATH = Path("data/agent.db")

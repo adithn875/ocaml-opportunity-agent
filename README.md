@@ -54,8 +54,9 @@ repository between runs.
 | [TYPES/announce](https://lists.seas.upenn.edu/pipermail/types-announce/) | Public mailing-list archive, job posts only |
 | Hacker News "Who is hiring?" | Public search API, posts that mention OCaml |
 | Jane Street | The company's public job data, language-related roles only |
-| Harmonic, Axiom Math, Semgrep, Trilitech, Tweag | Official Ashby and Greenhouse job feeds |
+| Harmonic, Axiom Math, Semgrep, Trilitech, Tweag, Ahrefs, Kronus, Obsidian Systems | Official Ashby and Greenhouse job feeds |
 | OCamlPro, TrustInSoft, Frama-C, Inria, FP Launchpad | Their public job pages |
+| [FVjobs](https://jobs.typetheoryforall.com/) | Public-domain (CC0) data file, roles that mention OCaml or Rocq/Coq |
 | Visitors | The [Suggest a job](https://ocaml-agent.pages.dev/suggest) form, after approval |
 
 To follow another employer that uses Ashby or Greenhouse, add one line to
