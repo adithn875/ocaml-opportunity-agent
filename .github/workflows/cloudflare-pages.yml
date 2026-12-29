@@ -7,6 +7,7 @@ on:
       - web/**
       - .github/workflows/cloudflare-pages.yml
       - scripts/build_job_list.mjs
+      - scripts/job_pages.mjs
   # Publishes the new job list after each daily run or rescore.
   workflow_run:
     workflows: [OCaml Opportunity Agent]
@@ -45,7 +46,7 @@ jobs:
         # Without the file, the site reads the jobs from Supabase instead.
         run: |
           node scripts/build_job_list.mjs || node scripts/build_job_list.mjs ||
-            echo "::warning::Could not prepare jobs.json. The site will use Supabase."
+            echo "::warning::Could not prepare the job list, feed and static roles. The site will use Supabase."
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:

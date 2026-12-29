@@ -47,6 +47,8 @@ export function createPublicJobFeed({
     topic: topicFilter, source: sourceFilter, sort: sortFilter,
   };
   let listings = null;
+  // The published page already lists the roles, so they stay on screen during the first load.
+  let hasPublishedRoles = jobsElement.children.length > 0;
   let visibleCards = CARDS_PER_PAGE;
 
   function element(tag, className, text) {
@@ -298,6 +300,10 @@ export function createPublicJobFeed({
   function showPlaceholders() {
     message.textContent = "Loading roles…";
     moreButton.hidden = true;
+    if (hasPublishedRoles) {
+      hasPublishedRoles = false;
+      return;
+    }
     jobsElement.replaceChildren(...Array.from({ length: 3 }, () => {
       const card = element("div", "job-card placeholder");
       card.setAttribute("aria-hidden", "true");

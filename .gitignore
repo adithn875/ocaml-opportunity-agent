@@ -20,6 +20,7 @@ ocaml-scoring/ocaml_scoring/_build/
 
 # Generated state
 web/jobs.json
+web/feed.xml
 ocaml-opportunity-agent-state/
 architecture/ocaml-opportunity-agent.browser-check.json
 architecture/ocaml-opportunity-agent.delivery.json

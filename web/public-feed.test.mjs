@@ -81,14 +81,14 @@ function job(id, changes = {}) {
   };
 }
 
-function createHarness({ rows = [], responses, search = "", loadJobFile = async () => { throw new Error("HTTP 404"); } }) {
+function createHarness({ rows = [], responses, search = "", jobsElement = new Element(), loadJobFile = async () => { throw new Error("HTTP 404"); } }) {
   const select = (...values) => {
     const element = new Element("select");
     element.children = values.map((value) => ({ value, all: () => [] }));
     return element;
   };
   const elements = {
-    message: new Element(), jobsElement: new Element(), moreButton: new Element("button"),
+    message: new Element(), jobsElement, moreButton: new Element("button"),
     queryFilter: new Element("input"), locationFilter: new Element("input"),
     typeFilter: select("", "Job", "Internship", "Research", "Event"),
     topicFilter: select(""), sourceFilter: select(""),
@@ -368,6 +368,15 @@ test("failed requests show a plain message and Retry loads the jobs", async () =
     assert.equal(harness.elements.jobsElement.children.length, 3); // loading placeholders
     await new Promise(setImmediate);
   }
+  assert.deepEqual(harness.titles(), ["Job 1"]);
+});
+
+test("roles already in the page stay until the full cards are ready", async () => {
+  const harness = createHarness({ rows: [job(1)], jobsElement: Object.assign(new Element(), { children: [new Element("article")] }) });
+  const [published] = harness.elements.jobsElement.children;
+  const loading = harness.feed.loadJobs();
+  assert.deepEqual(harness.elements.jobsElement.children, [published]);
+  await loading;
   assert.deepEqual(harness.titles(), ["Job 1"]);
 });
 
