@@ -25,6 +25,7 @@ const feed = createPublicJobFeed({
     : null,
   elements,
   search: window.location.search,
+  contactAddress: find('footer a[href^="mailto:"]').href.slice("mailto:".length),
   onSearchChange(search) {
     const { pathname, hash } = window.location;
     window.history.replaceState(null, "", `${pathname}${search ? `?${search}` : ""}${hash}`);

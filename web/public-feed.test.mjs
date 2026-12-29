@@ -64,6 +64,8 @@ class Element {
   addEventListener(type, listener) { this.listeners[type] = listener; }
   click() { this.listeners.click(); }
   focus() { Element.focused = this; }
+  // Links to listings, without the "Something wrong?" link.
+  jobLinks() { return this.all("a").filter(({ className }) => className !== "report-link"); }
   all(tag) { return this.children.flatMap((child) => [...(child.tag === tag ? [child] : []), ...child.all(tag)]); }
 }
 
@@ -116,6 +118,7 @@ function createHarness({ rows = [], responses, search = "", loadJobFile = async 
     htmlToText: (html) => html || "",
     now: () => NOW,
     search,
+    contactAddress: "owner@example.test",
     onSearchChange: (value) => searches.push(value),
     logError: (error) => errors.push(error),
   });
@@ -221,8 +224,9 @@ test("a card shows its facts once, in order", async () => {
     "London · Internship",
     "No description provided. See the original listing.",
     "ABCD",
-    "Posted 2 Dec 2026 · Listed at source on 27 Dec 2026",
+    "Posted 2 Dec 2026 · Still listed on 27 Dec 2026",
     "View on Hacker News (opens in a new tab)",
+    "Something wrong? Email us about Software Engineer Internship",
   ]);
 });
 
@@ -238,13 +242,13 @@ test("offices of one role share a card that keeps every link", async () => {
   assert.equal(harness.cards().length, 1);
   const [card] = harness.cards();
   assert.equal(card.children[2].textContent, "New York; London · Job");
-  assert.deepEqual(card.all("a").map(({ href }) => href), [1, 2, 3].map((id) => `https://example.test/jobs/${id}`));
-  assert.deepEqual(card.all("a").map((link) => link.children[1].textContent), ["New York", "London", "New York (2)"]);
+  assert.deepEqual(card.jobLinks().map(({ href }) => href), [1, 2, 3].map((id) => `https://example.test/jobs/${id}`));
+  assert.deepEqual(card.jobLinks().map((link) => link.children[1].textContent), ["New York", "London", "New York (2)"]);
 
   // An office that may be closed is never mixed into a current card.
   harness.set("olderFilter", true);
   assert.equal(harness.cards().length, 2);
-  assert.equal(harness.cards()[1].all("a")[0].href, "https://example.test/jobs/4");
+  assert.equal(harness.cards()[1].jobLinks()[0].href, "https://example.test/jobs/4");
 });
 
 test("the same role on Hacker News and OCaml.org is one card with both links", async () => {
@@ -268,7 +272,7 @@ test("the same role on Hacker News and OCaml.org is one card with both links", a
   const [card] = harness.cards();
   assert.equal(card.children[2].textContent, "London, United Kingdom · Internship");
   assert.equal(card.children[3].textContent, "We build autonomous drones.");
-  assert.deepEqual(card.all("a").map(({ href }) => href), [
+  assert.deepEqual(card.jobLinks().map(({ href }) => href), [
     "https://news.ycombinator.com/item?id=50725947", "https://example.test/jobs/2",
   ]);
   harness.set("locationFilter", "london, uk");
@@ -372,9 +376,37 @@ test("public job links reject unsafe database URLs but preserve HTTP(S) links", 
   await harness.feed.loadJobs();
 
   const [unsafe, safe] = harness.cards();
-  assert.equal(unsafe.all("a").length, 0);
-  assert.equal(safe.all("a")[0].href, "https://example.test/jobs/2");
-  assert.equal(safe.all("a")[0].target, "_blank");
-  assert.equal(safe.all("a")[0].rel, "noreferrer");
+  assert.equal(unsafe.jobLinks().length, 0);
+  assert.ok(unsafe.all("a").every(({ href }) => href.startsWith("mailto:")));
+  assert.equal(safe.jobLinks()[0].href, "https://example.test/jobs/2");
+  assert.equal(safe.jobLinks()[0].target, "_blank");
+  assert.equal(safe.jobLinks()[0].rel, "noreferrer");
   assert.equal(externalHttpUrl("data:text/html,unsafe"), null);
+});
+
+test("a card says how the role uses OCaml, unless that is already visible", async () => {
+  const intro = "We run Windows machines. ".repeat(10);
+  const harness = createHarness({
+    rows: [
+      job(1, { title: "Windows Engineer", description: `${intro}You will learn how we use OCaml daily.` }),
+      job(2, { title: "Compiler Engineer", description: "You write OCaml daily." }),
+      job(3, { title: "Proof Engineer", description: "You write Lean at OCamlPro." }),
+    ],
+  });
+  await harness.feed.loadJobs();
+  const mention = (title) => harness.cards().find((card) => card.children[1].textContent === title)
+    .all("p").find(({ className }) => className === "job-mention")?.textContent;
+  assert.equal(mention("Windows Engineer"), "What it says about OCaml: “You will learn how we use OCaml daily.”");
+  assert.equal(mention("Compiler Engineer"), undefined);
+  assert.equal(mention("Proof Engineer"), undefined);
+});
+
+test("the report link opens an email that names the listing", async () => {
+  const harness = createHarness({ rows: [job(1, { title: "R&D? Engineer" })] });
+  await harness.feed.loadJobs();
+  const link = harness.cards()[0].all("a").find(({ className }) => className === "report-link");
+  const url = new URL(link.href);
+  assert.equal(url.pathname, "owner@example.test");
+  assert.equal(url.searchParams.get("subject"), "Correction: R&D? Engineer");
+  assert.match(url.searchParams.get("body"), /https:\/\/example\.test\/jobs\/1/);
 });

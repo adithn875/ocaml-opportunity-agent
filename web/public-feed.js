@@ -1,7 +1,7 @@
 import { externalHttpUrl } from "./external-url.js";
 import {
   companyLabel, descriptionBody, displayTitle, expandLocation, fold, groupKey, htmlToText as parseHtml,
-  jobType, linkLabel, sourceName, summarize,
+  jobType, linkLabel, ocamlSentence, sourceName, summarize,
 } from "./job-display.js";
 import { dateLabel, formatDate, hasEnded, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
 
@@ -33,6 +33,7 @@ export function createPublicJobFeed({
   htmlToText = parseHtml,
   now = () => Date.now(),
   search = "",
+  contactAddress = "",
   onSearchChange = () => {},
   logError = (error) => console.error("Could not load jobs:", error),
 }) {
@@ -156,13 +157,22 @@ export function createPublicJobFeed({
     return container;
   }
 
+  function createReportLink({ title, url }) {
+    const link = element("a", "report-link");
+    const body = `Listing: ${title}\n${url || ""}\n\nWhat is wrong: `;
+    link.href = `mailto:${contactAddress}?subject=${encodeURIComponent(`Correction: ${title}`)}&body=${encodeURIComponent(body)}`;
+    link.append(element("span", "", "Something wrong?"), element("span", "visually-hidden", ` Email us about ${title}`));
+    return link;
+  }
+
   function createCard(group) {
     const [first] = group;
     const card = element("article", "job-card");
     const title = element("h2", "", first.title);
     title.tabIndex = -1;
     const locations = [...new Set(group.map(({ location }) => location).filter(Boolean))];
-    const summary = group.find((listing) => listing.summary)?.summary;
+    const summary = summarize(group.find((listing) => listing.summary)?.summary || "") || NO_DESCRIPTION;
+    const mention = /\bocaml\b/i.test(`${first.title} ${summary}`) ? "" : ocamlSentence(first.text);
     const tags = element("div", "job-tags");
     for (const tag of [...new Set(group.flatMap((listing) => listing.tags))].slice(0, MAX_TAGS)) {
       tags.append(element("span", "", tag));
@@ -173,15 +183,17 @@ export function createPublicJobFeed({
       const label = first.job.closed_at ? "Closed" : hasEnded(first.job, now()) ? endedLabel : "May be closed";
       dates.append(element("strong", "job-older", label));
     }
-    dates.append(element("span", "", dateLabel(first.job)));
+    dates.append(element("span", "", dateLabel(first.job, now())));
     card.append(
       element("p", "job-company", companyLabel(first.job)),
       title,
       element("p", "job-meta", [locations.join("; "), first.type].filter(Boolean).join(" · ")),
-      element("p", "job-summary", summary ? summarize(summary) : NO_DESCRIPTION),
+      element("p", "job-summary", summary),
+      ...(mention ? [element("p", "job-mention", `What it says about OCaml: “${mention}”`)] : []),
       tags,
       dates,
       createLinks(group),
+      createReportLink(first),
     );
     return card;
   }

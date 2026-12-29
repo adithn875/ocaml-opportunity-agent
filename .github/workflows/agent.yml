@@ -109,7 +109,7 @@ jobs:
           source .venv/bin/activate
           PYTHONPATH=src python -m ocaml_agent.suggestions
 
-      - name: Read closing dates and employers from posts
+      - name: Read closing dates, employers and locations from posts
         continue-on-error: true
         run: |
           source .venv/bin/activate

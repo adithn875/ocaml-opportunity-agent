@@ -18,6 +18,7 @@ const LOCATION_CODES = {
   LDN: "London",
   HKG: "Hong Kong",
   SGP: "Singapore",
+  UK: "United Kingdom",
 };
 
 export function collapseWhitespace(value) {
@@ -56,7 +57,7 @@ export function companyLabel(job) {
 
 export function expandLocation(location) {
   return collapseWhitespace(location)
-    .replace(/\b(NYC|LDN|HKG|SGP)\b/g, (code) => LOCATION_CODES[code]);
+    .replace(/\b(NYC|LDN|HKG|SGP|UK)\b/g, (code) => LOCATION_CODES[code]);
 }
 
 export function jobType(job) {
@@ -83,6 +84,16 @@ export function summarize(text) {
   const cut = text.slice(0, SUMMARY_LENGTH);
   const lastSpace = cut.lastIndexOf(" ");
   return `${cut.slice(0, lastSpace > 0 ? lastSpace : SUMMARY_LENGTH - 1)}…`;
+}
+
+/** The first sentence that mentions OCaml, cut around that word when it is long. */
+export function ocamlSentence(text) {
+  const word = /\b(ocaml|hardcaml)\b/i;
+  const sentence = (text.match(/[^.!?]+[.!?]*/g) || []).find((part) => word.test(part))?.trim();
+  if (!sentence || sentence.length <= SUMMARY_LENGTH) return sentence || "";
+  const start = Math.max(0, sentence.search(word) - SUMMARY_LENGTH / 2);
+  const from = start ? sentence.indexOf(" ", start) + 1 : 0;
+  return (from ? "…" : "") + summarize(sentence.slice(from));
 }
 
 /** Name where a link really goes: OCaml.org listings often link to the employer. */

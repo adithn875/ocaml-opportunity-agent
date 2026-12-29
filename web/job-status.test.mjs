@@ -55,19 +55,19 @@ test("clearly off-topic roles are not listed, unless there was nothing to judge"
 test("a closed job is never current, and its page is not called online", () => {
   const job = { source: "OCaml.org jobs", posted_date: daysAgo(10), link_ok_at: "2026-12-26T08:00:00+00:00" };
   assert.equal(isCurrent(job, NOW), true);
-  assert.match(dateLabel(job), / · Page online on 26 Dec 2026$/);
+  assert.match(dateLabel(job, NOW), / · Page online on 26 Dec 2026$/);
   const closed = { ...job, closed_at: "2026-12-27T08:00:00+00:00" };
   assert.equal(isCurrent(closed, NOW), false);
-  assert.doesNotMatch(dateLabel(closed), /online/);
+  assert.doesNotMatch(dateLabel(closed, NOW), /online/);
   // Frama-C keeps old job pages online after removing them from its list.
-  assert.doesNotMatch(dateLabel({ ...job, source: "CEA / Frama-C" }), /online/);
+  assert.doesNotMatch(dateLabel({ ...job, source: "CEA / Frama-C" }, NOW), /online/);
 });
 
 test("mailing-list posts stop being current after two months", () => {
   const post = (days) => ({ source: "TYPES/announce", posted_date: daysAgo(days), last_seen_at: daysAgo(0) });
   assert.equal(isCurrent(post(59), NOW), true);
   assert.equal(isCurrent(post(61), NOW), false);
-  assert.doesNotMatch(dateLabel(post(1)), /Listed at source/);
+  assert.doesNotMatch(dateLabel(post(1), NOW), /listed on/);
 });
 
 test("an approved suggestion is listed whatever its score", () => {
@@ -97,15 +97,15 @@ test("a job stops being current the day after its deadline", () => {
   const lastMoment = Date.parse("2026-12-22T23:59:59Z");
   assert.equal(isCurrent(job, lastMoment), true);
   assert.equal(isCurrent(job, lastMoment + 1000), false);
-  assert.equal(dateLabel(job), "Posted 1 Dec 2026 · Deadline 22 Dec 2026");
+  assert.equal(dateLabel(job, NOW), "Posted 1 Dec 2026 · Deadline 22 Dec 2026");
 });
 
 test("an event shows its own dates and is sorted by when it was found", () => {
   assert.equal(
-    dateLabel(EVENT),
-    "Event: 25–26 Jan 2027 · Found 29 Dec 2026 · Listed at source on 26 Jan 2027",
+    dateLabel(EVENT, NOW),
+    "Event: 25–26 Jan 2027 · Found 29 Dec 2026 · Still listed on 26 Jan 2027",
   );
-  const label = (posted_date, deadline) => dateLabel({ ...EVENT, posted_date, deadline }).split(" · ")[0];
+  const label = (posted_date, deadline) => dateLabel({ ...EVENT, posted_date, deadline }, NOW).split(" · ")[0];
   assert.equal(label("2026-09-25", "2026-09-25"), "Event: 25 Sept 2026");
   assert.equal(label("2027-01-30", "2027-02-02"), "Event: 30 Jan 2027 – 2 Feb 2027");
   assert.equal(listingDate(EVENT).toISOString(), "2026-12-29T01:00:00.000Z");
@@ -120,18 +120,24 @@ test("a low relevance score does not hide an OCaml event", () => {
 test("date labels say only what is known", () => {
   const dates = { first_seen: "2026-10-04T10:44:00+00:00", last_seen_at: "2026-12-27T07:40:20+00:00" };
   assert.equal(
-    dateLabel({ ...dates, source: "OCaml Discuss Jobs", posted_date: "Wed, 16 Apr 2025 15:11:22 +0000" }),
+    dateLabel({ ...dates, source: "OCaml Discuss Jobs", posted_date: "Wed, 16 Apr 2025 15:11:22 +0000" }, NOW),
     "Posted 16 Apr 2025",
   );
-  assert.equal(dateLabel({ ...dates, source: "OCaml.org jobs", posted_date: null }), "Found 4 Oct 2026");
+  assert.equal(dateLabel({ ...dates, source: "OCaml.org jobs", posted_date: null }, NOW), "Found 4 Oct 2026");
   assert.equal(
-    dateLabel({ ...dates, source: "Jane Street" }),
-    "Found 4 Oct 2026 · Listed at source on 27 Dec 2026",
+    dateLabel({ ...dates, source: "Jane Street" }, NOW),
+    "Still listed on 27 Dec 2026",
   );
   assert.equal(
-    dateLabel({ ...dates, source: "HN Who's Hiring", posted_date: "2026-12-02T06:44:35Z" }),
-    "Posted 2 Dec 2026 · Listed at source on 27 Dec 2026",
+    dateLabel({ ...dates, source: "HN Who's Hiring", posted_date: "2026-12-02T06:44:35Z" }, NOW),
+    "Posted 2 Dec 2026 · Still listed on 27 Dec 2026",
   );
-  assert.equal(dateLabel({ source: "Jane Street" }), "");
+  assert.equal(dateLabel({ source: "Jane Street" }, NOW), "");
   assert.equal(listingDate({ ...dates }).toISOString(), "2026-10-04T10:44:00.000Z");
+});
+
+test("a new job shows when it was found, and a job that left its source does not look current", () => {
+  const job = { source: "Jane Street", first_seen: daysAgo(3), last_seen_at: daysAgo(0) };
+  assert.match(dateLabel(job, NOW), /^Found .+ · Still listed on /);
+  assert.match(dateLabel({ ...job, first_seen: daysAgo(60), last_seen_at: daysAgo(30) }, NOW), /^Last listed on /);
 });

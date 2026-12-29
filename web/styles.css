@@ -164,6 +164,8 @@ h3 { font-size: 0.92rem; margin: 2.5rem 0 0.75rem; text-transform: uppercase; le
 .job-tags:empty { display: none; }
 .job-tags span { border: 1px solid #b9c7b7; color: #376045; padding: 0.12rem 0.38rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; }
 .job-summary { max-width: 50rem; margin: 0; }
+.job-mention { max-width: 50rem; margin: 0; color: var(--muted); font-size: 0.94rem; }
+.report-link { width: fit-content; color: var(--muted); font-family: system-ui, sans-serif; font-size: 0.8rem; }
 .job-older { margin-right: 0.6rem; border: 1px solid var(--signal); color: var(--signal); padding: 0.05rem 0.4rem; }
 .job-links p { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; margin: 0.15rem 0 0; font-family: system-ui, sans-serif; font-size: 0.9rem; }
 .job-links a { color: var(--accent); font-weight: 600; }

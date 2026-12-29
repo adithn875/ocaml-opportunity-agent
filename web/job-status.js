@@ -2,6 +2,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const SOURCE_MAX_AGE_DAYS = 7;
 export const MIN_RELEVANCE = 35;
+const NEWLY_FOUND_DAYS = 14;
 export const HIDDEN_SOURCE_PREFIX = "agent-search:";
 
 // These feeds keep old posts forever, so being seen in them says nothing about
@@ -82,18 +83,18 @@ export function listingDate(job) {
   return (eventDays(job) ? null : parseDate(job.posted_date)) || parseDate(job.first_seen);
 }
 
-export function dateLabel(job) {
+export function dateLabel(job, now) {
   const posted = parseDate(job.posted_date);
   const found = parseDate(job.first_seen);
   const seen = parseDate(job.last_seen_at);
   const labels = [];
   const days = eventDays(job);
+  const listed = seen && !isFeedSource(job.source);
   if (days) labels.push(`Event: ${formatDays(days)}`);
   if (posted && !days) labels.push(`Posted ${formatDate(posted)}`);
-  else if (found) labels.push(`Found ${formatDate(found)}`);
-  if (seen && !isFeedSource(job.source)) {
-    labels.push(`Listed at source on ${formatDate(seen)}`);
-  }
+  // An old "Found" date would make a job that is still listed look out of date.
+  else if (found && (!listed || now - found <= NEWLY_FOUND_DAYS * DAY_MS)) labels.push(`Found ${formatDate(found)}`);
+  if (listed) labels.push(`${isCurrent(job, now) ? "Still" : "Last"} listed on ${formatDate(seen)}`);
   const deadline = parseDate(job.deadline);
   if (deadline && !days) labels.push(`Deadline ${formatDate(deadline)}`);
   const online = parseDate(job.link_ok_at);

@@ -19,7 +19,7 @@ def main():
         print("Usage: python -m ocaml_agent.main <command>")
         print("Commands:")
         print("  collect            - Run all collectors")
-        print("  post-details       - Read closing dates and employers from posts")
+        print("  post-details       - Read closing dates, employers and locations")
         print("  deterministic-score - Score records missing deterministic scores")
         print("  score              - Run LLM scoring pipeline")
         print("  rank               - Preview missing final scores")

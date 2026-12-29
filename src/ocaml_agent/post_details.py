@@ -1,4 +1,4 @@
-"""Read the closing date and the employer out of posts written as free text."""
+"""Read the closing date, employer and location out of posts written as free text."""
 
 import re
 import sqlite3
@@ -43,6 +43,19 @@ UNIVERSITY = rf"((?:{NAME} )?University of {NAME}(?: {NAME})?|{NAME}(?: {NAME})?
 TITLE_UNIVERSITY = re.compile(rf"(?:^|, (?:the )?|{AT}){UNIVERSITY}")
 AT_UNIVERSITY = re.compile(AT + UNIVERSITY)
 AT_PLACE = re.compile(rf"{AT}({NAME}(?: {NAME}){{0,2}})")
+
+LOCATION_SOURCES = (*FEED_MAX_AGES, "HN Who's Hiring", "Inria", "TrustInSoft")
+COUNTRY = r"(?:UK|USA|U\.S\.A|United Kingdom|France|Germany|Denmark|Netherlands|Sweden|Norway|Italy|Spain|India|Canada|Japan)\b"
+LOCATION_LINE = re.compile(r"^\W*location\s*:\s*(\S.{1,90})$", re.IGNORECASE | re.MULTILINE)
+PLACES = [
+    re.compile(pattern)
+    for pattern in (
+        rf"\bin \W?({NAME}(?: {NAME})?, (?:{NAME}(?: {NAME})?, (?=U\.?S))?{COUNTRY})",
+        rf"University(?: of)? ?(?:{NAME})?(?:, | \()({COUNTRY})",
+        rf"\bjoin our team in ({NAME})",
+        rf"\bau centre Inria de (?:l['’]Université de )?({NAME})",
+    )
+]
 
 
 def plain(text):
@@ -100,32 +113,49 @@ def find_employer(title, description):
     return match[1] if match else None
 
 
+def find_location(title, description, source):
+    """Return where a post says the work is, or None."""
+    if source == "HN Who's Hiring":  # "Company | Role | Place | REMOTE | ..."
+        parts = [part.strip() for part in plain(title).split("|")[2:]]
+        places = [part for part in parts if re.fullmatch(r"[^\d£$€]+,[^\d£$€]+", part)][:1]
+        if any(re.search(r"\bremote\b", part, re.IGNORECASE) for part in parts):
+            places.append("Remote")
+        return "; ".join(places) or None
+    # Tags end a line here, so a location never runs into the next list item.
+    text = unescape(re.sub(r"<[^>]+>", "\n", f"{title}\n{description or ''}"))
+    match = LOCATION_LINE.search(text)
+    one_line = " ".join(text.split())
+    for pattern in PLACES:
+        match = match or pattern.search(one_line)
+    return match[1].strip() if match else None
+
+
 def fill_missing(connection):
-    """Store closing dates and employers that stored posts state only in their text."""
-    sources = tuple(FEED_MAX_AGES)
+    """Store closing dates, employers and locations that stored posts state only in their text."""
     rows = connection.execute(
         f"""
-        SELECT id, title, description, posted_date, source, company, deadline
+        SELECT id, title, description, posted_date, source, company, deadline, location
         FROM seen_items
-        WHERE source IN ({", ".join("?" * len(sources))})
+        WHERE source IN ({", ".join("?" * len(LOCATION_SOURCES))})
           AND COALESCE(type, '') != 'event'
         """,
-        sources,
+        LOCATION_SOURCES,
     ).fetchall()
     filled = 0
-    for job_id, title, description, posted_date, source, company, deadline in rows:
+    for job_id, title, description, posted_date, source, company, deadline, location in rows:
         posted = parse_date(posted_date)
         new_deadline = deadline
-        if not deadline and posted:
+        if not deadline and posted and source in FEED_MAX_AGES:
             found = find_deadline(title, description, posted.date())
             new_deadline = found.isoformat() if found else None
         new_company = company
         if not company and source == "TYPES/announce":
             new_company = find_employer(title, description)
-        if (new_deadline, new_company) != (deadline, company):
+        new_location = location or find_location(title, description, source)
+        if (new_deadline, new_company, new_location) != (deadline, company, location):
             connection.execute(
-                "UPDATE seen_items SET deadline = ?, company = ? WHERE id = ?",
-                (new_deadline, new_company, job_id),
+                "UPDATE seen_items SET deadline = ?, company = ?, location = ? WHERE id = ?",
+                (new_deadline, new_company, new_location, job_id),
             )
             filled += 1
     connection.commit()

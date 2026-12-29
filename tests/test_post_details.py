@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 
 from ocaml_agent import db
-from ocaml_agent.post_details import fill_missing, find_deadline, find_employer
+from ocaml_agent.post_details import fill_missing, find_deadline, find_employer, find_location
 
 POSTED = date(2026, 12, 9)
 
@@ -51,6 +51,26 @@ class EmployerTests(unittest.TestCase):
         self.assertEqual(find_employer("Two PhD positions", "Study at Aarhus University."), "Aarhus University")
         self.assertIsNone(find_employer("Two PhD positions", "Join Aarhus University."))
         self.assertIsNone(find_employer("Two PhD positions", "Join our group."))
+
+
+class LocationTests(unittest.TestCase):
+    def test_reads_the_places_real_posts_state(self):
+        for title, text, source, expected in (
+            ("Tech Lead", "<p>Location: Paris 6ème or Gif-sur-Yvette, up to 2 days/week remote</p><p>Contract: 3 years</p>",
+             "OCaml Discuss Jobs", "Paris 6ème or Gif-sur-Yvette, up to 2 days/week remote"),
+            ("Seeing Systems | Intern (OCaml) | London, UK | ONSITE | £2,500-£3,000/month", "", "HN Who's Hiring", "London, UK"),
+            ("Acme | Engineer | REMOTE (EU)", "", "HN Who's Hiring", "Remote"),
+            ("PhD Scholarships at University of Kent (UK)", "", "TYPES/announce", "UK"),
+            ("PhDs at the University of Nottingham, UK", "", "TYPES/announce", "UK"),
+            ("Positions", "a university in *Orange\nCounty, California, U.S.A*. Both", "TYPES/announce", "Orange County, California, U.S.A"),
+            ("AI Engineer", "to join our team in Paris. As part of", "TrustInSoft", "Paris"),
+            ("Développeur", "au centre Inria de l'Université de Rennes et offre", "Inria", "Rennes"),
+        ):
+            self.assertEqual(find_location(title, text, source), expected)
+
+    def test_says_nothing_when_no_place_is_stated(self):
+        for text in ("Open to students in the UK.", "We work with teams in France.", "A job in Deducteam, Inria Paris-Saclay, France.", "Join our group."):
+            self.assertIsNone(find_location("Postdoc @ MIT", text, "TYPES/announce"))
 
 
 class FillMissingTests(unittest.TestCase):
