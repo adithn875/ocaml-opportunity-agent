@@ -109,6 +109,12 @@ jobs:
           source .venv/bin/activate
           PYTHONPATH=src python -m ocaml_agent.suggestions
 
+      - name: Read closing dates and employers from posts
+        continue-on-error: true
+        run: |
+          source .venv/bin/activate
+          PYTHONPATH=src python -m ocaml_agent.main post-details
+
       - name: Run deterministic scoring
         run: |
           source .venv/bin/activate

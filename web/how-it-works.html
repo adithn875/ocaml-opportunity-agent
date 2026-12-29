@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f3eb" />
+    <title>How this works — OCaml Jobs</title>
+    <meta name="description" content="Where OCaml Jobs finds its listings, how relevance is decided, when a listing is removed, and how to correct a mistake." />
+    <link rel="canonical" href="https://ocaml-agent.pages.dev/how-it-works" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="site-shell policy-page">
+      <a class="wordmark" href="index.html">OCaml Jobs</a>
+      <p class="section-kicker">How this works</p>
+      <h1>How listings are found, chosen and removed</h1>
+      <p>
+        OCaml Jobs is a free, independent list run by one person, Adith N K. No
+        employer pays to appear here. It is not an official OCaml site; the
+        community's own board is at
+        <a href="https://ocaml.org/jobs" target="_blank" rel="noreferrer">ocaml.org/jobs</a>.
+      </p>
+
+      <h2>Where listings come from</h2>
+      <p>A program reads these public sources once a day:</p>
+      <ul>
+        <li><strong>Community:</strong> OCaml.org, OCaml Discuss, Hacker News “Who is hiring?” and the TYPES/announce mailing list.</li>
+        <li><strong>Employers and labs:</strong> Jane Street, OCamlPro, Inria, TrustInSoft, CEA / Frama-C, FP Launchpad, Harmonic, Axiom Math, Semgrep, Trilitech and Tweag.</li>
+        <li><strong>Visitors:</strong> <a href="suggest.html">suggested jobs</a>, each approved by hand.</li>
+      </ul>
+
+      <h2>How relevance is decided</h2>
+      <p>
+        Simple rules first look for OCaml, compilers, programming languages and
+        formal methods. An AI model then reads the listing and scores how
+        relevant the work is, from 0 to 100. Jobs scoring below 35 are hidden.
+        Events with OCaml in the title and approved suggestions are always kept.
+        The model makes mistakes, so read the original listing before you apply.
+      </p>
+
+      <h2>When a listing stops being current</h2>
+      <ul>
+        <li>The day after its deadline, when the post states one clearly.</li>
+        <li>Seven days after it was last seen at its source, such as an employer's own page.</li>
+        <li>60 days after posting for TYPES/announce and suggested jobs, and 180 days for OCaml.org and OCaml Discuss.</li>
+      </ul>
+      <p>
+        Older listings stay available under “Include older listings”. “Closed”
+        means the original page was gone on two checks at least a day apart.
+        “May be closed” means we do not know.
+      </p>
+
+      <h2>What to check yourself</h2>
+      <p>
+        Deadlines and employer names on mailing-list posts are read by a
+        program. Citizenship, visa and remote-work rules are not shown here. The
+        original listing is always right.
+      </p>
+
+      <h2>Found a mistake?</h2>
+      <p>
+        Email <a href="mailto:adithnk07@gmail.com">adithnk07@gmail.com</a> or
+        <a href="https://github.com/adithn875/ocaml-opportunity-agent/issues">report it on GitHub</a>.
+        Employers can ask for a correction or removal the same way. The
+        <a href="https://github.com/adithn875/ocaml-opportunity-agent">code is public</a>.
+      </p>
+    </main>
+    <script type="module" src="analytics.js"></script>
+  </body>
+</html>

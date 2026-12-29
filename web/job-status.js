@@ -37,10 +37,10 @@ function eventDays(job) {
   return start && end ? { start, end } : null;
 }
 
-/** True from the day after an event's last day. */
+/** True from the day after an event's last day or a job's closing date. */
 export function hasEnded(job, now) {
-  const days = eventDays(job);
-  return days !== null && now - days.end >= DAY_MS;
+  const end = parseDate(job.deadline);
+  return end !== null && now - end >= DAY_MS;
 }
 
 function formatDays({ start, end }) {
@@ -94,6 +94,8 @@ export function dateLabel(job) {
   if (seen && !isFeedSource(job.source)) {
     labels.push(`Listed at source on ${formatDate(seen)}`);
   }
+  const deadline = parseDate(job.deadline);
+  if (deadline && !days) labels.push(`Deadline ${formatDate(deadline)}`);
   const online = parseDate(job.link_ok_at);
   if (online && !job.closed_at && isFeedSource(job.source)) {
     labels.push(`Page online on ${formatDate(online)}`);

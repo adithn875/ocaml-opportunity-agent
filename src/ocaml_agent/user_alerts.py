@@ -217,19 +217,15 @@ def is_due(
     return current_time >= last_checked + interval - timedelta(hours=12)
 
 
-def event_has_ended(job: dict, current_time: datetime) -> bool:
-    """Tell whether an event's last day is over. Its deadline is that day."""
+def has_ended(job: dict, current_time: datetime) -> bool:
+    """Tell whether a job's closing date or an event's last day is over."""
     end = parse_time(job.get("deadline"))
-    return (
-        job.get("employment_type") == "event"
-        and end is not None
-        and current_time >= end.replace(tzinfo=UTC) + timedelta(days=1)
-    )
+    return end is not None and current_time >= end.replace(tzinfo=UTC) + timedelta(days=1)
 
 
 def is_listed(job: dict, current_time: datetime | None = None) -> bool:
     """Tell whether the website lists this job. Keep in step with web/job-status.js."""
-    if event_has_ended(job, current_time or now()):
+    if has_ended(job, current_time or now()):
         return False
     if job.get("final_score") is None or job.get("closed_at"):
         return False

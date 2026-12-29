@@ -90,7 +90,14 @@ test("an event stops being current the day after it ends", () => {
   // The source still lists this workshop, long after it took place.
   const workshop = { ...EVENT, posted_date: "2026-09-25", deadline: "2026-09-25", last_seen_at: daysAgo(0) };
   assert.equal(isCurrent(workshop, NOW), false);
-  assert.equal(hasEnded({ ...workshop, employment_type: null }, NOW), false);
+});
+
+test("a job stops being current the day after its deadline", () => {
+  const job = { source: "TYPES/announce", posted_date: "2026-12-01", deadline: "2026-12-22" };
+  const lastMoment = Date.parse("2026-12-22T23:59:59Z");
+  assert.equal(isCurrent(job, lastMoment), true);
+  assert.equal(isCurrent(job, lastMoment + 1000), false);
+  assert.equal(dateLabel(job), "Posted 1 Dec 2026 · Deadline 22 Dec 2026");
 });
 
 test("an event shows its own dates and is sorted by when it was found", () => {

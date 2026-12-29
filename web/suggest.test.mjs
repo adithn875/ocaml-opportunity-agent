@@ -26,7 +26,7 @@ test("a refused or failed request is reported", async () => {
 });
 
 test("the new pages have no inline or third-party scripts", async () => {
-  for (const name of ["suggest.html", "paid-open-source.html"]) {
+  for (const name of ["suggest.html", "paid-open-source.html", "how-it-works.html"]) {
     const page = await readFile(new URL(name, import.meta.url), "utf8");
     assert.doesNotMatch(page, /<script(?![^>]* src="(?!https?:|\/\/))/);
   }

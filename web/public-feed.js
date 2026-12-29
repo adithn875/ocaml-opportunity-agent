@@ -169,7 +169,8 @@ export function createPublicJobFeed({
     }
     const dates = element("p", "job-meta");
     if (!first.current) {
-      const label = first.job.closed_at ? "Closed" : hasEnded(first.job, now()) ? "Ended" : "May be closed";
+      const endedLabel = first.type === "Event" ? "Ended" : "Deadline passed";
+      const label = first.job.closed_at ? "Closed" : hasEnded(first.job, now()) ? endedLabel : "May be closed";
       dates.append(element("strong", "job-older", label));
     }
     dates.append(element("span", "", dateLabel(first.job)));

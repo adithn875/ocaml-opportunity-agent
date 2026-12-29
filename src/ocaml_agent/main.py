@@ -5,6 +5,7 @@ from . import collect
 from . import link_check
 from . import llm_score
 from . import notify
+from . import post_details
 from . import ranking
 from . import rescore
 from . import score_jobs
@@ -18,6 +19,7 @@ def main():
         print("Usage: python -m ocaml_agent.main <command>")
         print("Commands:")
         print("  collect            - Run all collectors")
+        print("  post-details       - Read closing dates and employers from posts")
         print("  deterministic-score - Score records missing deterministic scores")
         print("  score              - Run LLM scoring pipeline")
         print("  rank               - Preview missing final scores")
@@ -30,6 +32,8 @@ def main():
 
     if command == "collect":
         collect.main()
+    elif command == "post-details":
+        post_details.main()
     elif command == "deterministic-score":
         score_jobs.main()
     elif command == "score":

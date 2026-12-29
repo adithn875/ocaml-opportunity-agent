@@ -143,6 +143,15 @@ class ListEventsTests(unittest.TestCase):
         self.assertFalse(is_listed(self.EVENT, last_day + timedelta(minutes=1)))
         self.assertFalse(is_current(row, last_day + timedelta(minutes=1)))
 
+    def test_a_job_is_over_the_day_after_its_deadline(self):
+        last_day = datetime(2027, 1, 26, 23, 59, tzinfo=UTC)
+        job = {**self.EVENT, "employment_type": None, "llm_score": 80}
+        row = {**job, "type": None, "last_seen": "2027-01-26 20:00:00"}
+        self.assertTrue(is_listed(job, last_day))
+        self.assertTrue(is_current(row, last_day))
+        self.assertFalse(is_listed(job, last_day + timedelta(minutes=1)))
+        self.assertFalse(is_current(row, last_day + timedelta(minutes=1)))
+
     def test_the_digest_shows_event_dates(self):
         row = ("FUN OCaml 2027", None, None, 30, 80, 77, "Talks.", "https://fun-ocaml.com/")
         event = build_message([(*row, "2027-01-25", "2027-01-26", "event")], [])
