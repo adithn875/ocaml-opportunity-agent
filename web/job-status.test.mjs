@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dateLabel, hasEnded, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
+import { dateLabel, hasEnded, isCurrent, isListed, listingDate, parseDate, withoutCopies } from "./job-status.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-12-27T12:00:00Z");
@@ -146,4 +146,19 @@ test("a role from FVjobs says where it is still listed", () => {
   const job = { source: "FVjobs", posted_date: "2026-12-01", last_seen_at: "2026-12-28T03:00:00+00:00" };
   const now = Date.parse("2026-12-28T12:00:00Z");
   assert.equal(dateLabel(job, now), "Posted 1 Dec 2026 · Still listed on FVjobs, 28 Dec 2026");
+});
+
+test("an FVjobs role is dropped only when a current role has its employer and closing date", () => {
+  const post = {
+    id: 1, source: "TYPES/announce", company: "IT University of Copenhagen",
+    posted_date: "2026-11-19", deadline: "2027-01-01",
+  };
+  const copy = { ...post, id: 2, source: "FVjobs", posted_date: null, last_seen_at: daysAgo(0) };
+  const ids = (...jobs) => withoutCopies(jobs, NOW).map(({ id }) => id);
+  assert.deepEqual(ids(post, copy), [1]);
+  assert.deepEqual(ids({ ...post, posted_date: "2026-09-01" }, copy), [1, 2]);
+  assert.deepEqual(ids(post, { ...copy, deadline: "2027-01-11" }), [1, 2]);
+  assert.deepEqual(ids({ ...post, deadline: null }, { ...copy, deadline: null }), [1, 2]);
+  assert.deepEqual(ids({ ...post, company: null }, { ...copy, company: null }), [1, 2]);
+  assert.deepEqual(ids(copy, { ...copy, id: 3 }), [2, 3]);
 });

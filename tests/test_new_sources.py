@@ -184,6 +184,18 @@ class FVjobsTests(TemporaryDatabase):
         self.collect({}, {"url": "https://example.org/position/1234567/"})
         self.assertEqual(self.rows("title, source"), [("Kept", "A")])
 
+    def test_a_closing_date_is_read_from_the_notes_and_kept_up_to_date(self):
+        for notes, deadline in (
+            ("Supervisor A B; apply by 2027-01-01, start 2027-04-01.", "2027-01-01"),
+            ("Two-year term. Deadline 2027-01-14.", "2027-01-14"),
+            ("The New York posting closes 2026-12-31.", "2026-12-31"),
+            ("PhD deadline is 2027-01-08; postdoc applications are rolling.", None),
+            ("No deadline. Starts 2027-02-01.", None),
+            ("Apply by 2027-02-30.", None),
+        ):
+            self.collect({"notes": notes})
+            self.assertEqual(self.rows("deadline"), [(deadline,)], notes)
+
     def test_links_to_one_job_share_a_key(self):
         key = fvjobs_collector.url_key
         self.assertEqual(

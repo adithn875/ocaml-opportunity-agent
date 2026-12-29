@@ -3,7 +3,7 @@ import {
   companyLabel, descriptionBody, displayTitle, expandLocation, fold, groupKey, htmlToText as parseHtml,
   jobType, linkLabel, ocamlSentence, sourceName, summarize,
 } from "./job-display.js";
-import { dateLabel, formatDate, hasEnded, isCurrent, isListed, listingDate, parseDate } from "./job-status.js";
+import { dateLabel, formatDate, hasEnded, isCurrent, isListed, listingDate, parseDate, withoutCopies } from "./job-status.js";
 
 export const MAX_JOBS = 1000;
 export const JOB_FILE_MAX_AGE_DAYS = 2;
@@ -354,7 +354,7 @@ export function createPublicJobFeed({
       return;
     }
     const firstLoad = !listings;
-    listings = rows.filter(isListed).map(prepare);
+    listings = withoutCopies(rows.filter(isListed), now()).map(prepare);
     if (firstLoad) {
       populate(topicFilter, "All topics", listings.flatMap(({ tags }) => tags));
       populate(sourceFilter, "All sources", listings.map(({ source }) => source));

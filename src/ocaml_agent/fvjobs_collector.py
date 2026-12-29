@@ -21,6 +21,10 @@ RELEVANT = re.compile(r"\b(?:ocaml|rocq|coq)\b", re.IGNORECASE)
 # FVjobs keeps an entry until somebody reports it, so ignore the neglected ones.
 MAX_CHECK_AGE = timedelta(days=30)
 MAX_POST_AGE = timedelta(days=2 * 365)
+# Its notes give closing dates in one form: "Apply by 2027-01-14."
+DEADLINE = re.compile(
+    r"\b(?:apply by|deadline|(?:applications|posting) closes?) (20\d\d-\d\d-\d\d)\b", re.IGNORECASE
+)
 
 
 def url_key(url):
@@ -38,6 +42,15 @@ def fetch_entries():
     response = requests.get(DATA_URL, headers={"User-Agent": USER_AGENT}, timeout=30)
     response.raise_for_status()
     return response.json()["jobs"]
+
+
+def find_deadline(notes):
+    """Return the closing date the notes state, or None."""
+    match = DEADLINE.search(notes or "")
+    try:
+        return date.fromisoformat(match[1]).isoformat() if match else None
+    except ValueError:
+        return None
 
 
 def is_wanted(entry, today):
@@ -61,6 +74,7 @@ def parse_entry(entry):
         "location": entry["location"],
         "remote": entry["remote"],
         "posted_date": entry.get("posted"),
+        "deadline": find_deadline(entry.get("notes")),
         "description": "\n\n".join(filter(None, (
             entry.get("notes"),
             f"Tools and topics: {', '.join(entry['stack'])}.",
@@ -88,10 +102,13 @@ def save_jobs(jobs):
     con.executemany(
         """
         INSERT INTO seen_items (
-            canonical_url, title, company, location, remote, posted_date, source, description
+            canonical_url, title, company, location, remote, posted_date, deadline, source,
+            description
         )
-        VALUES (:url, :title, :company, :location, :remote, :posted_date, 'FVjobs', :description)
+        VALUES (:url, :title, :company, :location, :remote, :posted_date, :deadline, 'FVjobs',
+            :description)
         ON CONFLICT(canonical_url) DO UPDATE SET
+            deadline = excluded.deadline,
             description = excluded.description,
             last_seen = CURRENT_TIMESTAMP
         """,

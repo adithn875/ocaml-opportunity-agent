@@ -1,3 +1,5 @@
+import { fold } from "./job-display.js";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const SOURCE_MAX_AGE_DAYS = 7;
@@ -76,6 +78,18 @@ export function isCurrent(job, now) {
   const date = parseDate(isFeed ? job.posted_date : job.last_seen_at || job.first_seen);
   const maxAgeDays = isFeed ? FEED_MAX_AGE_DAYS[job.source] : SOURCE_MAX_AGE_DAYS;
   return date !== null && now - date <= maxAgeDays * DAY_MS;
+}
+
+/**
+ * Drop FVjobs roles that another source also lists. Their titles and links differ,
+ * so the same employer and closing date mean the same role.
+ */
+export function withoutCopies(jobs, now) {
+  const key = (job) => job.company && job.deadline && `${fold(job.company)}|${job.deadline.slice(0, 10)}`;
+  const originals = new Set(
+    jobs.filter((job) => job.source !== "FVjobs" && isCurrent(job, now)).map(key).filter(Boolean),
+  );
+  return jobs.filter((job) => job.source !== "FVjobs" || !originals.has(key(job)));
 }
 
 export function listingDate(job) {
