@@ -5,25 +5,18 @@
 (generate_opam_files true)
 
 (source
- (github username/reponame))
+ (github adithn875/ocaml-opportunity-agent))
 
-(authors "Author Name <author@example.com>")
+(authors "Adith N K")
 
-(maintainers "Maintainer Name <maintainer@example.com>")
-
-(license LICENSE)
-
-(documentation https://url/to/documentation)
+(maintainers "Adith N K")
 
 (package
  (name ocaml_scoring)
- (synopsis "A short synopsis")
- (description "A longer description")
+ (synopsis "Keyword scoring and ranking for OCaml Jobs")
+ (description
+  "Scores job listings by keyword, filters them, and calculates their final ranking.")
  (depends
   ocaml
   dune
-  yojson)
- (tags
-  ("add topics" "to describe" your project)))
-
-; See the complete stanza docs at https://dune.readthedocs.io/en/stable/reference/dune-project/index.html
+  yojson))

@@ -1,4 +1,3 @@
-
 # Scrapling needs the "fetchers" extra for curl_cffi and related dependencies.
 scrapling[fetchers]==0.5.4
 
@@ -11,8 +10,5 @@ pywebpush==2.5.0
 # Error monitoring
 sentry-sdk==3.1.0
 
-# RSS feed parsing
-feedparser==6.0.14
-
-# Direct HTTP client used by the Hacker News collector and Agent Search adapter
+# Direct HTTP client used by the newer collectors and the link checker
 requests==2.34.2

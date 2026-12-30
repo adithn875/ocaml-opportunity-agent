@@ -28,6 +28,7 @@ Run these commands from the repository root:
 ```bash
 PYTHONPATH=src ./.venv/bin/python -m pytest tests/ -q
 (cd ocaml-scoring/ocaml_scoring && dune test)
+node --test web/*.test.mjs
 ```
 
 For a Supabase upload smoke test, load server-side credentials in your shell
@@ -39,6 +40,7 @@ PYTHONPATH=src ./.venv/bin/python -m ocaml_agent.supabase_sync --dry-run
 
 - [ ] Python tests pass.
 - [ ] OCaml scoring tests pass.
+- [ ] Website tests pass.
 - [ ] Supabase dry-run succeeds.
 
 ## 3. Apply and verify database changes
@@ -59,10 +61,9 @@ PYTHONPATH=src ./.venv/bin/python -m ocaml_agent.supabase_sync --dry-run
   to `main`.
 - [ ] Confirm the Cloudflare Pages workflow succeeds and opens the expected
   production URL.
-- [ ] Test sign-in and sign-out, saved jobs, reports, profile preferences, and
-  the in-app notification inbox in a normal browser session.
-- [ ] Confirm browser push permission can be enabled and a test notification
-  is received by an opted-in browser.
+- [ ] Test search, the filters, and a link to an original listing.
+- [ ] Confirm `feed.xml` opens and lists the current roles.
+- [ ] Confirm the suggestion form and administrator sign-in and sign-out work.
 - [ ] Confirm the privacy-policy link works.
 
 ## 5. Verify scheduled delivery

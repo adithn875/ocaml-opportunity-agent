@@ -1,5 +1,7 @@
 # OCaml Jobs
 
+[![Tests](https://github.com/adithn875/ocaml-opportunity-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/adithn875/ocaml-opportunity-agent/actions/workflows/tests.yml)
+
 A free job board for OCaml, compilers, programming languages and formal methods.
 
 **Website:** https://ocaml-agent.pages.dev/

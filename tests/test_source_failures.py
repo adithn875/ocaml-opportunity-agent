@@ -1,6 +1,5 @@
 """Every source must report an unreachable page instead of an empty result."""
 
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,7 +14,6 @@ from ocaml_agent import (
     inria_collector,
     jane_street_collector,
     ocamlpro_collector,
-    tezos_collector,
     trustinsoft_collector,
 )
 
@@ -132,17 +130,6 @@ class JaneStreetFailureTests(unittest.TestCase):
         self.assertEqual(len(self.collect(failure, OCAML_PAGE)), 1)
         with self.assertRaisesRegex(RuntimeError, "all 2"):
             self.collect(failure, Page(status=500))
-
-
-class TezosFailureTests(unittest.TestCase):
-    def test_failed_request_raises_but_no_jobs_does_not(self):
-        with patch.object(tezos_collector, "Fetcher") as fetcher:
-            fetcher.post.return_value = Page(status=500)
-            with self.assertRaisesRegex(RuntimeError, "HTTP 500"):
-                tezos_collector.fetch_tezos_jobs()
-
-            fetcher.post.return_value = Page(json.dumps({"results": {"jobs": []}}))
-            self.assertEqual(tezos_collector.fetch_tezos_jobs(), [])
 
 
 class OCamlProFailureTests(unittest.TestCase):

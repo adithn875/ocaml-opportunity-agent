@@ -1,12 +1,12 @@
 # Supabase setup
 
 This project uses Supabase's free PostgreSQL database, Data API, and Auth for
-the Phase 2 web application.
+the website.
 
 1. Create a free Supabase project.
 2. In the SQL Editor, apply the released migrations in filename order, from
    `supabase/migrations/001_phase_2.sql` through
-   `supabase/migrations/015_job_link_checks.sql`. Do not apply an
+   `supabase/migrations/016_public_job_suggestions.sql`. Do not apply an
    unreviewed or uncommitted migration as part of this release.
 3. Copy the project URL and publishable (or legacy anon) key into
    `web/config.js`. Those values are safe to expose in the browser because the
