@@ -3,7 +3,7 @@ import {
   companyLabel, descriptionBody, displayTitle, expandLocation, fold, groupKey, htmlToText as parseHtml,
   jobType, languageSentence, linkLabel, sourceName, summarize,
 } from "./job-display.js";
-import { dateLabel, formatDate, hasEnded, isCurrent, isListed, listingDate, parseDate, withoutCopies } from "./job-status.js";
+import { dateLabel, dayFound, formatDate, hasEnded, isCurrent, isListed, parseDate, withoutCopies } from "./job-status.js";
 import { findLanguage, jobLanguages, LANGUAGES } from "./languages.js";
 
 export const MAX_JOBS = 1000;
@@ -41,7 +41,7 @@ export function createPublicJobFeed({
 }) {
   const {
     message, jobsElement, moreButton, queryFilter, typeFilter, locationFilter,
-    languageFilter, sourceFilter, olderFilter, sortFilter,
+    languageFilter, sourceFilter, remoteFilter, olderFilter, sortFilter,
   } = elements;
   // Filter controls and their names in the page address.
   const fields = {
@@ -84,7 +84,7 @@ export function createPublicJobFeed({
       source: sourceName(job.source),
       languages,
       current: isCurrent(job, now()),
-      time: listingDate(job)?.valueOf() ?? 0,
+      time: dayFound(job),
       score: Number(job.final_score) || 0,
       searchText: fold([job.title, job.company, text, job.location, location, type, ...languages].join(" ")),
       placeText: fold([job.title, job.location, location].join(" ")),
@@ -97,6 +97,7 @@ export function createPublicJobFeed({
     return listings.filter((listing) => (
       words.every((word) => listing.searchText.includes(word))
       && listing.placeText.includes(place)
+      && (!remoteFilter.checked || /\bremote\b/.test(listing.placeText))
       && (!typeFilter.value || listing.type === typeFilter.value)
       && (!languageFilter.value || listing.languages.includes(languageFilter.value))
       && (!sourceFilter.value || listing.source === sourceFilter.value)
@@ -275,6 +276,8 @@ export function createPublicJobFeed({
       if (value && value !== "newest") params.set(name, value);
       else params.delete(name);
     }
+    if (remoteFilter.checked) params.set("remote", "1");
+    else params.delete("remote");
     if (olderFilter.checked) params.set("older", "1");
     else params.delete("older");
     onSearchChange(params.toString());
@@ -302,6 +305,7 @@ export function createPublicJobFeed({
 
   function clearFilters() {
     for (const field of [queryFilter, typeFilter, locationFilter, languageFilter, sourceFilter]) field.value = "";
+    remoteFilter.checked = false;
     olderFilter.checked = false;
     applyFilters();
   }
@@ -394,6 +398,7 @@ export function createPublicJobFeed({
 
   // Read these before loading, so nothing typed while loading is overwritten.
   readSearch(["q", "type", "location", "sort"]);
+  if (new URLSearchParams(search).get("remote") === "1") remoteFilter.checked = true;
   if (new URLSearchParams(search).get("older") === "1") olderFilter.checked = true;
 
   return { applyFilters, clearFilters, loadJobs, showMore };

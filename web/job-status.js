@@ -100,9 +100,9 @@ export function withoutCopies(jobs, now) {
   return jobs.filter((job) => job.source !== "FVjobs" || !originals.has(key(job)));
 }
 
-export function listingDate(job) {
-  // An event's start is in the future, so sort it by when it was found.
-  return (eventDays(job) ? null : parseDate(job.posted_date)) || parseDate(job.first_seen);
+/** The day a role was added here. Roles from the same daily run are then ordered by score. */
+export function dayFound(job) {
+  return Math.floor((parseDate(job.first_seen)?.valueOf() ?? 0) / DAY_MS);
 }
 
 export function dateLabel(job, now) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dateLabel, hasEnded, isCurrent, isListed, listingDate, parseDate, withoutCopies } from "./job-status.js";
+import { dateLabel, dayFound, hasEnded, isCurrent, isListed, parseDate, withoutCopies } from "./job-status.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-12-27T12:00:00Z");
@@ -106,7 +106,7 @@ test("a job stops being current the day after its deadline", () => {
   assert.equal(dateLabel(job, NOW), "Posted 1 Dec 2026 · Deadline 22 Dec 2026");
 });
 
-test("an event shows its own dates and is sorted by when it was found", () => {
+test("an event shows its own dates", () => {
   assert.equal(
     dateLabel(EVENT, NOW),
     "Event: 25–26 Jan 2027 · Found 29 Dec 2026 · Still listed on 26 Jan 2027",
@@ -114,7 +114,7 @@ test("an event shows its own dates and is sorted by when it was found", () => {
   const label = (posted_date, deadline) => dateLabel({ ...EVENT, posted_date, deadline }, NOW).split(" · ")[0];
   assert.equal(label("2026-09-25", "2026-09-25"), "Event: 25 Sept 2026");
   assert.equal(label("2027-01-30", "2027-02-02"), "Event: 30 Jan 2027 – 2 Feb 2027");
-  assert.equal(listingDate(EVENT).toISOString(), "2026-12-29T01:00:00.000Z");
+  assert.equal(dayFound(EVENT), Date.parse("2026-12-29") / 864e5);
 });
 
 test("a low relevance score does not hide an event about a language", () => {
@@ -140,7 +140,6 @@ test("date labels say only what is known", () => {
     "Posted 2 Dec 2026 · Still listed on 27 Dec 2026",
   );
   assert.equal(dateLabel({ source: "Jane Street" }, NOW), "");
-  assert.equal(listingDate({ ...dates }).toISOString(), "2026-10-04T10:44:00.000Z");
 });
 
 test("a new job shows when it was found, and a job that left its source does not look current", () => {

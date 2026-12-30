@@ -47,6 +47,26 @@ class NotificationTests(unittest.TestCase):
         connection.commit()
         connection.close()
 
+    STRONG = ("Haskell\nDeveloper", "Co-Star", None, 1, 90, 80, "Text", "https://a.test/1", None, None, "job")
+    OTHER = ("Rust Engineer", None, 55, "https://a.test/2")
+
+    def test_channel_post_has_roles_and_links_but_no_scores(self):
+        post = notify.build_channel_post([self.STRONG], [self.OTHER])
+
+        self.assertIn("• Haskell Developer — Co-Star\nhttps://a.test/1", post)
+        self.assertIn("• Rust Engineer\nhttps://a.test/2", post)
+        self.assertNotIn("Final", post)
+
+    def test_channel_is_optional_and_its_failure_is_only_a_warning(self):
+        with patch.object(notify, "send_long_message_to_chat", side_effect=OSError) as send:
+            with patch.dict("os.environ", {"TELEGRAM_CHANNEL": ""}):
+                notify.post_to_channel([self.STRONG], [])
+            send.assert_not_called()
+            output = io.StringIO()
+            with patch.dict("os.environ", {"TELEGRAM_CHANNEL": "@example"}), redirect_stdout(output):
+                notify.post_to_channel([self.STRONG], [])
+        self.assertIn("::warning::", output.getvalue())
+
     def test_clean_description_normalizes_html_to_plain_text(self):
         cases = (
             (

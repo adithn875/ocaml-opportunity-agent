@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6f3eb" />
-    <title>OCaml Jobs — functional programming jobs</title>
+    <title>OCaml and functional programming jobs | OCaml Jobs</title>
     <meta name="description" content="Current jobs, internships and research roles in OCaml, Haskell, Rust, Scala, Elixir, F#, Lean and Rocq, each linked to its original source." />
     <link rel="canonical" href="https://ocaml-agent.pages.dev/" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="OCaml Jobs — functional programming jobs" />
+    <meta property="og:title" content="OCaml and functional programming jobs | OCaml Jobs" />
     <meta property="og:description" content="Current jobs, internships and research roles in OCaml, Haskell, Rust, Scala, Elixir, F#, Lean and Rocq, each linked to its original source." />
     <meta property="og:url" content="https://ocaml-agent.pages.dev/" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -30,7 +30,7 @@
 
     <main id="top" class="site-shell">
       <section class="hero" aria-labelledby="page-title">
-        <h1 id="page-title">Functional programming jobs</h1>
+        <h1 id="page-title">OCaml and functional programming jobs</h1>
         <p class="lede">
           Work in OCaml, Haskell, Rust, Scala, Elixir, Erlang, F#, Lean and Rocq.
           Every listing links to its original source.
@@ -45,10 +45,14 @@
           <input id="query" type="search" placeholder="Company, role or keyword" autocomplete="off" />
         </label>
         <label>
+          <span>Language</span>
+          <select id="language-filter"><option value="">All languages</option></select>
+        </label>
+        <label class="extra-filter">
           <span>Location</span>
           <input id="location-filter" type="search" placeholder="London, remote…" autocomplete="off" />
         </label>
-        <label>
+        <label class="extra-filter">
           <span>Job type</span>
           <select id="type-filter">
             <option value="">All types</option>
@@ -58,26 +62,27 @@
             <option>Event</option>
           </select>
         </label>
-        <label>
-          <span>Language</span>
-          <select id="language-filter"><option value="">All languages</option></select>
-        </label>
-        <label>
+        <label class="extra-filter">
           <span>Source</span>
           <select id="source-filter"><option value="">All sources</option></select>
         </label>
-        <label>
+        <label class="extra-filter">
           <span>Sort by</span>
           <select id="sort-filter">
-            <option value="newest">Newest</option>
+            <option value="newest">Recently added</option>
             <option value="relevant">Most relevant</option>
           </select>
         </label>
         <div class="filter-actions">
           <label class="checkbox">
+            <input id="remote-filter" type="checkbox" />
+            <span>Remote only</span>
+          </label>
+          <label class="checkbox extra-filter">
             <input id="older-filter" type="checkbox" />
             <span>Include older listings</span>
           </label>
+          <button id="more-filters" type="button" class="quiet-button" aria-expanded="false">More filters</button>
           <button id="clear-filters" type="button" class="quiet-button">Clear filters</button>
         </div>
       </form>

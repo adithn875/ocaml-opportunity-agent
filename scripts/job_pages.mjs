@@ -1,7 +1,7 @@
 // The current jobs as plain HTML, for visitors without JavaScript, and as an RSS feed.
 import { externalHttpUrl } from "../web/external-url.js";
 import { companyLabel, displayTitle, expandLocation, groupKey, jobType } from "../web/job-display.js";
-import { dateLabel, isCurrent, isListed, listingDate, parseDate, withoutCopies } from "../web/job-status.js";
+import { dateLabel, dayFound, isCurrent, isListed, parseDate, withoutCopies } from "../web/job-status.js";
 import { jobLanguages } from "../web/languages.js";
 
 const SITE = "https://ocaml-agent.pages.dev/";
@@ -17,11 +17,10 @@ export function escape(value) {
 
 /** One entry per card on the website, in its default order. */
 export function currentRoles(jobs, now) {
-  const time = (job) => listingDate(job)?.valueOf() ?? 0;
   const groups = new Map();
   const listed = withoutCopies(jobs.filter(isListed), now)
     .filter((job) => isCurrent(job, now) && externalHttpUrl(job.source_url));
-  for (const job of listed.sort((a, b) => time(b) - time(a) || b.final_score - a.final_score)) {
+  for (const job of listed.sort((a, b) => dayFound(b) - dayFound(a) || b.final_score - a.final_score)) {
     const key = groupKey(job);
     groups.set(key, [...(groups.get(key) || []), job]);
   }

@@ -13,6 +13,7 @@ const elements = {
   locationFilter: find("#location-filter"),
   languageFilter: find("#language-filter"),
   sourceFilter: find("#source-filter"),
+  remoteFilter: find("#remote-filter"),
   olderFilter: find("#older-filter"),
   sortFilter: find("#sort-filter"),
 };
@@ -46,7 +47,7 @@ for (const input of [elements.queryFilter, elements.locationFilter]) {
 }
 for (const control of [
   elements.typeFilter, elements.languageFilter, elements.sourceFilter,
-  elements.olderFilter, elements.sortFilter,
+  elements.remoteFilter, elements.olderFilter, elements.sortFilter,
 ]) {
   control.addEventListener("change", applyNow);
 }
@@ -58,6 +59,19 @@ find("#clear-filters").addEventListener("click", () => {
   clearTimeout(searchTimer);
   feed.clearFilters();
 });
+
+// On a phone, only the main filters show until this is pressed.
+const moreFilters = find("#more-filters");
+function expandFilters(open) {
+  find("#filters").classList.toggle("expanded", open);
+  moreFilters.setAttribute("aria-expanded", String(open));
+  moreFilters.textContent = open ? "Fewer filters" : "More filters";
+}
+moreFilters.addEventListener("click", () => expandFilters(moreFilters.getAttribute("aria-expanded") === "false"));
+// A shared link must not use a filter that the visitor cannot see.
+const shared = new URLSearchParams(window.location.search);
+if (["location", "type", "source", "sort", "older"].some((name) => shared.has(name))) expandFilters(true);
+
 elements.moreButton.addEventListener("click", feed.showMore);
 
 // Public jobs are readable anonymously; do not block this on session restoration.

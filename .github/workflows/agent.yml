@@ -184,6 +184,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_CHANNEL: ${{ vars.TELEGRAM_CHANNEL }}
         run: |
           source .venv/bin/activate
           PYTHONPATH=src python -m ocaml_agent.main notify

@@ -92,6 +92,7 @@ function createHarness({ rows = [], responses, search = "", jobsElement = new El
     queryFilter: new Element("input"), locationFilter: new Element("input"),
     typeFilter: select("", "Job", "Internship", "Research", "Event"),
     languageFilter: select(""), sourceFilter: select(""),
+    remoteFilter: Object.assign(new Element("input"), { checked: false }),
     olderFilter: Object.assign(new Element("input"), { checked: false }),
     sortFilter: Object.assign(select("newest", "relevant"), { value: "newest" }),
   };
@@ -128,7 +129,7 @@ function createHarness({ rows = [], responses, search = "", jobsElement = new El
     titles: () => cards().map((card) => card.children[2].textContent),
     button: (text) => elements.jobsElement.all("button").find((item) => item.textContent.startsWith(text)),
     set(field, value) {
-      if (field === "olderFilter") elements[field].checked = value;
+      if (["olderFilter", "remoteFilter"].includes(field)) elements[field].checked = value;
       else elements[field].value = value;
       feed.applyFilters();
     },
@@ -279,7 +280,7 @@ test("the same role on Hacker News and OCaml.org is one card with both links", a
   assert.equal(harness.cards().length, 1);
 });
 
-test("newest and most relevant orders", async () => {
+test("recently added and most relevant orders", async () => {
   const harness = createHarness({
     rows: [
       job(1, { final_score: 99, description: null }),
@@ -289,9 +290,40 @@ test("newest and most relevant orders", async () => {
     ],
   });
   await harness.feed.loadJobs();
-  assert.deepEqual(harness.titles(), ["Job 4", "Job 3", "Job 1", "Job 2"]);
+  assert.deepEqual(harness.titles(), ["Job 3", "Job 1", "Job 2", "Job 4"]);
   harness.set("sortFilter", "relevant");
   assert.deepEqual(harness.titles(), ["Job 2", "Job 4", "Job 3", "Job 1"]);
+});
+
+test("roles found on the same day are ordered by score", async () => {
+  const harness = createHarness({
+    rows: [
+      job(1, { final_score: 60, first_seen: "2026-12-10T17:09:00+00:00" }),
+      job(2, { final_score: 90, first_seen: "2026-12-10T17:05:00+00:00" }),
+      job(3, { final_score: 40, first_seen: "2026-12-11T01:00:00+00:00" }),
+    ],
+  });
+  await harness.feed.loadJobs();
+  assert.deepEqual(harness.titles(), ["Job 3", "Job 2", "Job 1"]);
+});
+
+test("remote only looks at the title and location, and is kept in the address", async () => {
+  const rows = [
+    job(1, { location: "London or remote within the UK" }),
+    job(2, { description: "Some remote meetings", location: "Paris" }),
+  ];
+  const harness = createHarness({ rows });
+  await harness.feed.loadJobs();
+  harness.set("remoteFilter", true);
+  assert.deepEqual(harness.titles(), ["Job 1"]);
+  assert.equal(harness.searches.at(-1), "remote=1");
+  harness.feed.clearFilters();
+  assert.equal(harness.cards().length, 2);
+  assert.equal(harness.searches.at(-1), "");
+
+  const shared = createHarness({ rows, search: "remote=1" });
+  await shared.feed.loadJobs();
+  assert.deepEqual(shared.titles(), ["Job 1"]);
 });
 
 test("job type, language, source and location filters", async () => {

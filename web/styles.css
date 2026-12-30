@@ -138,6 +138,7 @@ h3 { font-size: 0.92rem; margin: 2.5rem 0 0.75rem; text-transform: uppercase; le
 
 .filters label, .account-section label { display: grid; gap: 0.33rem; }
 .filters label > span { color: var(--muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.045em; }
+#more-filters { display: none; }
 .filter-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1.5rem; }
 .filters .checkbox { display: flex; align-items: center; gap: 0.5rem; min-height: 1.75rem; }
 .filters .checkbox input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
@@ -257,7 +258,9 @@ footer {
   .auth-form input { flex: 1 1 9rem; }
   .site-shell { padding-top: 1.25rem; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .search-field { grid-column: 1 / -1; }
+  .search-field, .search-field + label { grid-column: 1 / -1; }
+  .filters:not(.expanded) .extra-filter { display: none; }
+  #more-filters { display: block; }
   .account-section form { grid-template-columns: 1fr; }
   .account-section .wide-field { grid-column: auto; }
   footer { display: grid; }

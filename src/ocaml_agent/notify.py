@@ -1,4 +1,5 @@
 import argparse
+import os
 import sqlite3
 from html import unescape
 from html.parser import HTMLParser
@@ -6,7 +7,7 @@ from itertools import islice
 
 from ocaml_agent.jane_street_collector import is_ocaml_job
 from ocaml_agent.job_tags import derive_tags
-from ocaml_agent.telegram import send_long_message
+from ocaml_agent.telegram import send_long_message, send_long_message_to_chat
 from ocaml_agent.user_alerts import is_listed
 
 
@@ -259,6 +260,31 @@ def build_message(strong_rows, other_rows):
     return "\n".join(lines)
 
 
+def build_channel_post(strong_rows, other_rows):
+    """The same new roles for the public channel, without scores or notes for the owner."""
+
+    roles = [(row[0], row[1], row[7]) for row in strong_rows]
+    roles += [(row[0], row[1], row[3]) for row in other_rows]
+    lines = ["New functional programming roles", ""]
+    for title, company, url in roles:
+        name = " ".join(title.split())
+        name = name if len(name) <= 120 else name[:119] + "…"
+        lines += [f"• {name}" + (f" — {company}" if company else ""), url, ""]
+    return "\n".join(lines + ["All roles: https://ocaml-agent.pages.dev/"])
+
+
+def post_to_channel(strong_rows, other_rows):
+    """Post to the public channel, if there is one. A failure must not stop the owner's report."""
+
+    channel = os.environ.get("TELEGRAM_CHANNEL")
+    if not channel:
+        return
+    try:
+        send_long_message_to_chat(channel, build_channel_post(strong_rows, other_rows))
+    except Exception as error:
+        print(f"::warning::Could not post to the Telegram channel: {type(error).__name__}")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Send or preview ranked opportunity notifications."
@@ -292,6 +318,8 @@ def main():
     except Exception:
         connection.close()
         raise
+
+    post_to_channel(strong_rows, other_rows)
 
     delivered_urls = list(
         dict.fromkeys(
