@@ -127,11 +127,12 @@ class ListEventsTests(unittest.TestCase):
     def test_fun_ocaml_passes_the_ocaml_filter(self):
         decision = decide({**collect()[0], "score": 0})
         self.assertTrue(decision.accepted)
-        self.assertIn("OCaml", decision.title_signals)
+        self.assertIn("OCaml", decision.languages)
 
-    def test_a_low_relevance_score_does_not_hide_an_ocaml_event(self):
+    def test_a_low_relevance_score_does_not_hide_a_language_event(self):
         before = datetime(2027, 1, 1, tzinfo=UTC)
         self.assertTrue(is_listed(self.EVENT, before))
+        self.assertTrue(is_listed({**self.EVENT, "title": "Haskell Symposium"}, before))
         self.assertFalse(is_listed({**self.EVENT, "title": "Hackathon"}, before))
         self.assertFalse(is_listed({**self.EVENT, "employment_type": None}, before))
 
@@ -145,7 +146,7 @@ class ListEventsTests(unittest.TestCase):
 
     def test_a_job_is_over_the_day_after_its_deadline(self):
         last_day = datetime(2027, 1, 26, 23, 59, tzinfo=UTC)
-        job = {**self.EVENT, "employment_type": None, "llm_score": 80}
+        job = {**self.EVENT, "employment_type": None, "llm_score": 80, "tags": ["OCaml"]}
         row = {**job, "type": None, "last_seen": "2027-01-26 20:00:00"}
         self.assertTrue(is_listed(job, last_day))
         self.assertTrue(is_current(row, last_day))

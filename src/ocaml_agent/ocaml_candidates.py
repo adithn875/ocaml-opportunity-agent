@@ -2,7 +2,6 @@
 """Python adapter for the OCaml candidate eligibility evaluator."""
 
 import json
-import math
 import subprocess
 from pathlib import Path
 from typing import Any, Mapping
@@ -36,22 +35,8 @@ def evaluate_candidate(job: Mapping[str, Any]) -> dict[str, Any]:
     if source is not None and not isinstance(source, str):
         raise ValueError("candidate source must be a string or null")
 
-    raw_score = job.get("score", 0)
-    if raw_score is None:
-        score = 0.0
-    elif isinstance(raw_score, bool) or not isinstance(raw_score, (int, float)):
-        raise ValueError("candidate score must be a finite number or null")
-    else:
-        try:
-            score = float(raw_score)
-        except OverflowError as exc:
-            raise ValueError("candidate score must be a finite number or null") from exc
-        if not math.isfinite(score):
-            raise ValueError("candidate score must be a finite number or null")
-
     payload = {
         "title": title,
-        "score": score,
         "description": description,
         "source": source,
     }
@@ -79,10 +64,10 @@ def evaluate_candidate(job: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(decision.get("reason"), str):
         raise RuntimeError("OCaml evaluator returned an invalid 'reason' value")
 
-    signals = decision.get("title_signals")
-    if not isinstance(signals, list) or not all(
-        isinstance(signal, str) for signal in signals
+    languages = decision.get("languages")
+    if not isinstance(languages, list) or not all(
+        isinstance(language, str) for language in languages
     ):
-        raise RuntimeError("OCaml evaluator returned invalid 'title_signals'")
+        raise RuntimeError("OCaml evaluator returned invalid 'languages'")
 
     return decision

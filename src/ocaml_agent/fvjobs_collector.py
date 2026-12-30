@@ -1,4 +1,4 @@
-"""Collect OCaml and Rocq roles from FVjobs, a community board for formal verification.
+"""Collect roles that use a functional language from FVjobs, a community board for formal verification.
 
 Its job data is in the public domain (CC0), and it publishes one file for reuse:
 https://github.com/typetheoryforall/FVjobs/blob/main/DATA-LICENSE.md
@@ -11,13 +11,14 @@ from pathlib import Path
 
 import requests
 
+from .job_tags import language_tags
+
 SOURCE = "FVjobs"
 DATA_URL = "https://jobs.typetheoryforall.com/jobs.json"
 USER_AGENT = "job-list-reader/1.0"
 
 DB_PATH = Path("data/agent.db")
 
-RELEVANT = re.compile(r"\b(?:ocaml|rocq|coq)\b", re.IGNORECASE)
 # FVjobs keeps an entry until somebody reports it, so ignore the neglected ones.
 MAX_CHECK_AGE = timedelta(days=30)
 MAX_POST_AGE = timedelta(days=2 * 365)
@@ -53,13 +54,11 @@ def find_deadline(notes):
         return None
 
 
-def is_wanted(entry, today):
-    """Keep OCaml and Rocq roles that somebody has checked recently."""
-    text = " ".join((entry["role"], entry.get("notes") or "", *entry["stack"]))
+def is_fresh(entry, today):
+    """Keep roles that somebody has checked recently."""
     posted = entry.get("posted")
     return (
-        RELEVANT.search(text) is not None
-        and entry["url"].startswith("https://")
+        entry["url"].startswith("https://")
         and today - date.fromisoformat(entry["last_verified"]) <= MAX_CHECK_AGE
         and (not posted or today - date.fromisoformat(posted) <= MAX_POST_AGE)
     )
@@ -71,6 +70,7 @@ def parse_entry(entry):
         "url": entry["url"],
         "title": " ".join(entry["role"].split()),
         "company": entry["company"],
+        "source": SOURCE,
         "location": entry["location"],
         "remote": entry["remote"],
         "posted_date": entry.get("posted"),
@@ -87,12 +87,25 @@ def collect_jobs(today):
     entries = fetch_entries()
     if not entries:
         raise RuntimeError("the FVjobs file has no jobs")
-    return [parse_entry(entry) for entry in entries if is_wanted(entry, today)]
+    jobs = [parse_entry(entry) for entry in entries if is_fresh(entry, today)]
+    for job, tags in zip(jobs, language_tags(jobs)):
+        job["is_relevant"] = bool(tags)
+    return jobs
 
 
 def save_jobs(jobs):
     """Insert new roles and refresh known ones. A role from another source is left alone."""
     con = sqlite3.connect(DB_PATH)
+    # Also refresh roles the current rules would not add, or they would look closed.
+    con.executemany(
+        """
+        UPDATE seen_items
+        SET deadline = :deadline, description = :description, last_seen = CURRENT_TIMESTAMP
+        WHERE canonical_url = :url AND source = 'FVjobs'
+        """,
+        jobs,
+    )
+    jobs = [job for job in jobs if job["is_relevant"]]
     known = {
         url_key(url) for (url,) in con.execute(
             "SELECT canonical_url FROM seen_items WHERE source != ?", (SOURCE,)
@@ -107,10 +120,7 @@ def save_jobs(jobs):
         )
         VALUES (:url, :title, :company, :location, :remote, :posted_date, :deadline, 'FVjobs',
             :description)
-        ON CONFLICT(canonical_url) DO UPDATE SET
-            deadline = excluded.deadline,
-            description = excluded.description,
-            last_seen = CURRENT_TIMESTAMP
+        ON CONFLICT(canonical_url) DO NOTHING
         """,
         new_to_us,
     )

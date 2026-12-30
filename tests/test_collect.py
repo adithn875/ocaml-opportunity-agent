@@ -91,3 +91,59 @@ class CollectorRunTests(unittest.TestCase):
             "\n::warning::Example collection failed: source unavailable\n",
             output.getvalue(),
         )
+
+
+class BacklogTests(unittest.TestCase):
+    """The first roles of a new source are old, so they must not cause alerts."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "agent.db"
+        patcher = patch.object(collect, "DB_PATH", self.path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def collect(self, name, *jobs, fail=False):
+        def save():
+            with db.connect(self.path) as connection:
+                connection.executemany(
+                    "INSERT INTO seen_items (canonical_url, title, source) VALUES (?, 'x', ?)", jobs
+                )
+            if fail:
+                raise RuntimeError("offline")
+
+        with redirect_stdout(io.StringIO()):
+            collect.run_collector(name, save)
+
+    def emailed(self):
+        with db.connect(self.path) as connection:
+            return dict(connection.execute("SELECT canonical_url, emailed FROM seen_items"))
+
+    def test_only_roles_found_after_the_first_run_are_news(self):
+        self.collect("Feeds", ("old", "A"))
+        self.collect("Feeds", ("new", "A"))
+        self.assertEqual(self.emailed(), {"old": 2, "new": 0})
+
+    def test_an_employer_added_to_a_known_collector_has_a_backlog_too(self):
+        self.collect("Feeds", ("a1", "A"))
+        self.collect("Feeds", ("a2", "A"), ("b1", "B"))
+        self.collect("Feeds", ("b2", "B"))
+        self.assertEqual(self.emailed(), {"a1": 2, "a2": 0, "b1": 2, "b2": 0})
+
+    def test_a_failed_first_run_does_not_use_up_the_first_run(self):
+        self.collect("Feeds", ("a1", "A"), fail=True)
+        self.collect("Feeds", ("a2", "A"))
+        self.assertEqual(self.emailed(), {"a1": 2, "a2": 2})
+
+    def test_a_collector_that_reads_more_languages_has_a_backlog(self):
+        with db.connect(self.path) as connection:
+            connection.execute(
+                "INSERT INTO seen_items (canonical_url, title, source) VALUES ('ocaml', 'x', 'HN')"
+            )
+            connection.execute(
+                "INSERT INTO source_runs (source, started_at, finished_at, status, duration_seconds)"
+                " VALUES ('HN Who''s Hiring', '2026-12-01', '2026-12-01', 'ok', 1)"
+            )
+        self.collect("Hacker News", ("rust", "HN"))
+        self.assertEqual(self.emailed(), {"ocaml": 0, "rust": 2})

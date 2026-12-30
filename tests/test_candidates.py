@@ -14,56 +14,27 @@ def job(*, title, score, description=None, source=None):
 
 
 class CandidateFilterTests(unittest.TestCase):
-    def test_high_score_job_with_description_is_accepted(self):
-        decision = decide(
-            job(
-                title="Research Engineer",
-                score=45,
-                description="Work on static analysis tooling in OCaml.",
-            )
-        )
+    def test_a_job_that_names_a_functional_language_is_accepted(self):
+        for title, description, languages in (
+            ("Research Engineer", "Work on static analysis tooling in OCaml.", ("OCaml",)),
+            ("OCaml Developer", None, ("OCaml",)),
+            ("Engineer", "We write Scala.", ("Scala",)),
+        ):
+            with self.subTest(title=title):
+                decision = decide(job(title=title, score=0, description=description))
+                self.assertTrue(decision.accepted)
+                self.assertEqual(decision.languages, languages)
 
-        self.assertTrue(decision.accepted)
-        self.assertIn("threshold", decision.reason)
-
-    def test_borderline_compiler_job_is_accepted_by_title(self):
-        decision = decide(
-            job(
-                title="Compiler Engineer",
-                score=25,
-                description="Build language tooling.",
-            )
-        )
-
-        self.assertTrue(decision.accepted)
-        self.assertEqual(decision.title_signals, ("Compiler",))
-
-    def test_zero_score_generic_job_is_rejected(self):
-        decision = decide(
-            job(
-                title="Frontend Engineer",
-                score=0,
-                description="Build web applications.",
-            )
-        )
-
-        self.assertFalse(decision.accepted)
-
-    def test_ocaml_title_without_description_is_accepted(self):
-        decision = decide(
-            job(title="OCaml Developer", score=0)
-        )
-
-        self.assertTrue(decision.accepted)
-        self.assertEqual(decision.title_signals, ("OCaml",))
-
-    def test_generic_title_with_source_only_score_is_rejected(self):
-        decision = decide(
-            job(title="Software Engineer", score=30)
-        )
-
-        self.assertFalse(decision.accepted)
-        self.assertIn("no description", decision.reason)
+    def test_compiler_or_verification_words_alone_are_rejected(self):
+        for title, description in (
+            ("Compiler Engineer", "Build language tooling with LLVM."),
+            ("Formal Verification Engineer", "Model checking and static analysis."),
+            ("Frontend Engineer", "Build web applications."),
+        ):
+            with self.subTest(title=title):
+                decision = decide(job(title=title, score=100, description=description))
+                self.assertFalse(decision.accepted)
+                self.assertIn("no functional language", decision.reason)
 
     def test_announcement_with_a_strong_signal_is_rejected(self):
         decision = decide(
@@ -187,11 +158,11 @@ class CandidateFilterTests(unittest.TestCase):
         self.assertEqual([candidate.id for candidate in candidates], [1, 2])
         self.assertEqual(
             candidates[0].reason,
-            "jane street listing has a description for LLM review",
+            "names a functional language: OCaml",
         )
         self.assertEqual(
             candidates[1].reason,
-            "OCaml.org Jobs listing eligible for LLM review",
+            "names a functional language: OCaml",
         )
 
 

@@ -42,12 +42,16 @@ class HackerNewsCollectorTests(unittest.TestCase):
         self.database_path = Path(directory.name) / "agent.db"
         db.connect(self.database_path).close()
 
-    def collect(self, *responses):
+    def collect(self, threads, comments=None):
+        """Give the first search the comments, and the other searches nothing new."""
+        def get(url, params, **_):
+            if "query" not in params or comments is None or url != hnhiring_collector.COMMENTS_URL:
+                return threads
+            return comments
+
         with (
             patch.object(hnhiring_collector, "DB_PATH", self.database_path),
-            patch.object(
-                hnhiring_collector.requests, "get", side_effect=responses
-            ) as self.get,
+            patch.object(hnhiring_collector.requests, "get", side_effect=get) as self.get,
         ):
             hnhiring_collector.main()
 
@@ -69,6 +73,16 @@ class HackerNewsCollectorTests(unittest.TestCase):
         self.assertEqual(row["posted_date"], "2026-12-02T06:44:35Z")
         self.assertTrue(row["description"].endswith("\nWe write OCaml.\nApply"))
         self.assertIn("comment,story_500", self.get.call_args.kwargs["params"].values())
+
+    def test_every_language_is_searched_and_a_post_is_stored_once(self):
+        self.collect(response(THREADS), response([
+            comment(5, "A | Engineer<p>We write Rust and Haskell."),
+            comment(6, "B | Engineer<p>Python, Java, Go or Scala."),
+        ]))
+        queries = [call.kwargs["params"].get("query") for call in self.get.call_args_list]
+        for query in ("ocaml", "haskell", "rust", "scala", "elixir", "F#", "lean", "rocq"):
+            self.assertIn(query, queries)
+        self.assertEqual([row["company"] for row in self.rows()], ["A"])
 
     def test_replies_and_partial_words_are_ignored(self):
         self.collect(

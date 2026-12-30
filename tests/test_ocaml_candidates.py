@@ -18,8 +18,8 @@ class EvaluateCandidateTests(unittest.TestCase):
             stdout=json.dumps(
                 {
                     "accepted": True,
-                    "reason": "explicit OCaml-relevant title signal: OCaml, Compiler",
-                    "title_signals": ["OCaml", "Compiler"],
+                    "reason": "names a functional language: OCaml",
+                    "languages": ["OCaml"],
                 }
             ),
             stderr="",
@@ -35,7 +35,7 @@ class EvaluateCandidateTests(unittest.TestCase):
         )
 
         self.assertTrue(result["accepted"])
-        self.assertEqual(result["title_signals"], ["OCaml", "Compiler"])
+        self.assertEqual(result["languages"], ["OCaml"])
         self.assertEqual(
             mock_run.call_args.args[0][-1],
             "--evaluate-candidate",
@@ -44,28 +44,8 @@ class EvaluateCandidateTests(unittest.TestCase):
         self.assertEqual(sent_payload["title"], "OCaml Compiler Engineer")
 
     @patch("ocaml_agent.ocaml_candidates.subprocess.run")
-    def test_missing_score_is_sent_as_zero(self, mock_run):
-        mock_run.return_value = subprocess.CompletedProcess(
-            args=["main.exe"],
-            returncode=0,
-            stdout=json.dumps(
-                {"accepted": False, "reason": "no evidence", "title_signals": []}
-            ),
-            stderr="",
-        )
-
-        evaluate_candidate({"title": "Engineer"})
-
-        sent_payload = json.loads(mock_run.call_args.kwargs["input"])
-        self.assertEqual(sent_payload["score"], 0.0)
-
-    @patch("ocaml_agent.ocaml_candidates.subprocess.run")
     def test_rejects_malformed_input_before_starting_the_evaluator(self, mock_run):
         invalid_jobs = (
-            {"title": "Engineer", "score": "30"},
-            {"title": "Engineer", "score": float("nan")},
-            {"title": "Engineer", "score": 10**1000},
-            {"title": "Engineer", "score": True},
             {"title": ["Engineer"]},
             {"title": "Engineer", "description": 42},
             {"title": "Engineer", "source": 42},
@@ -131,13 +111,13 @@ class EvaluateCandidateTests(unittest.TestCase):
                 os.chdir(original_directory)
 
         self.assertTrue(decision["accepted"])
-        self.assertEqual(decision["title_signals"], ["OCaml", "Compiler"])
+        self.assertEqual(decision["languages"], ["OCaml"])
 
     @unittest.skipUnless(OCAML_EVALUATOR.is_file(), "run dune build first")
     def test_cli_rejects_invalid_json_and_wrong_field_types(self):
         for payload, expected_message in (
             ("{not JSON}\n", "invalid JSON"),
-            ('{"title":"Engineer","score":"30"}\n', "candidate score"),
+            ('{"title":["Engineer"]}\n', "candidate title"),
         ):
             with self.subTest(payload=payload):
                 result = subprocess.run(
@@ -153,7 +133,7 @@ class EvaluateCandidateTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
 
     @unittest.skipUnless(OCAML_EVALUATOR.is_file(), "run dune build first")
-    def test_existing_json_scoring_mode_is_unchanged(self):
+    def test_json_scoring_mode(self):
         result = subprocess.run(
             [str(OCAML_EVALUATOR), "--json"],
             input="OCaml Compiler Engineer\n\n\nWork on the OCaml compiler.\n",
@@ -166,10 +146,9 @@ class EvaluateCandidateTests(unittest.TestCase):
             json.loads(result.stdout),
             {
                 "title": "OCaml Compiler Engineer",
-                "score": 55,
+                "score": 50,
                 "signals": [
-                    {"name": "Compiler", "weight": 25},
-                    {"name": "OCaml", "weight": 30},
+                    {"name": "OCaml", "weight": 50},
                 ],
             },
         )

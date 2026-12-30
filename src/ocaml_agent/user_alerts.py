@@ -3,13 +3,13 @@
 import argparse
 import json
 import os
-import re
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib import parse, request
 from uuid import UUID
 
+from .job_tags import derive_tags
 from .telegram import send_long_message_to_chat
 from .telemetry import configure_error_tracking
 
@@ -233,13 +233,25 @@ def is_listed(job: dict, current_time: datetime | None = None) -> bool:
         return False
     if job.get("source") == "Suggested":
         return True
-    if job.get("employment_type") == "event" and re.search(
-        r"\bocaml\b", job.get("title") or "", re.IGNORECASE
-    ):
+    if job.get("employment_type") == "event" and derive_tags(job.get("title")):
         return True
+    if not job.get("tags"):
+        return False
     relevance = job.get("llm_score")
     has_description = bool((job.get("description") or "").strip())
     return relevance is None or relevance >= MIN_RELEVANCE or not has_description
+
+
+def backlog_urls(database_path=DB_PATH) -> set[str]:
+    """Return roles a new source already had when it was added. They are not news."""
+    if not Path(database_path).exists():
+        return set()
+    with sqlite3.connect(database_path) as connection:
+        return {
+            url for (url,) in connection.execute(
+                "SELECT canonical_url FROM seen_items WHERE emailed = 2"
+            )
+        }
 
 
 def matches_profile(
@@ -299,7 +311,7 @@ def matches_profile(
 
 
 def build_alert(jobs: list[dict]) -> str:
-    lines = ["🔔 New OCaml opportunities", ""]
+    lines = ["🔔 New functional programming jobs", ""]
 
     for job in jobs:
         lines.append(f"• {job['title']}")
@@ -334,6 +346,7 @@ def report_delivery_failure(channel: str, error: Exception) -> None:
 def send_due_alerts(
     supabase: Supabase,
     current_time: datetime | None = None,
+    backlog: set[str] = frozenset(),
 ) -> int:
     """Send due subscriptions only jobs found since their last check."""
 
@@ -365,7 +378,7 @@ def send_due_alerts(
         {
             "select": "*",
             "order": "first_seen.desc",
-            "limit": "200",
+            "limit": "500",
         },
     )
     delivered_jobs = {
@@ -403,6 +416,7 @@ def send_due_alerts(
                     parse_time(job.get("first_seen")) or current_time
                 ) > last_checked
             )
+            and job.get("source_url") not in backlog
             and is_listed(job, current_time)
             and matches_profile(
                 job,
@@ -522,7 +536,7 @@ def main() -> None:
             telegram_token,
         )
 
-    delivered = send_due_alerts(supabase)
+    delivered = send_due_alerts(supabase, backlog=backlog_urls(DB_PATH))
 
     print(
         f"Telegram alerts: {linked} linked, {delivered} delivered."

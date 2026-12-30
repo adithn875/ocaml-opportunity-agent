@@ -1,27 +1,3 @@
-
-let signal_name = function
-  | Ocaml_scoring.Signal.Ocaml -> "OCaml"
-  | Ocaml_scoring.Signal.OxCaml -> "OxCaml"
-  | Ocaml_scoring.Signal.Compiler -> "Compiler"
-  | Ocaml_scoring.Signal.Dune -> "Dune"
-  | Ocaml_scoring.Signal.Opam -> "opam"
-  | Ocaml_scoring.Signal.Functional_programming -> "Functional programming"
-  | Ocaml_scoring.Signal.Programming_languages -> "Programming languages"
-  | Ocaml_scoring.Signal.Type_systems -> "Type systems"
-  | Ocaml_scoring.Signal.Static_analysis -> "Static analysis"
-  | Ocaml_scoring.Signal.Formal_verification -> "Formal verification"
-  | Ocaml_scoring.Signal.Formal_methods -> "Formal methods"
-  | Ocaml_scoring.Signal.Ocaml_ecosystem -> "OCaml ecosystem"
-  | Ocaml_scoring.Signal.Rocq -> "Rocq / Coq"
-  | Ocaml_scoring.Signal.Lean -> "Lean"
-  | Ocaml_scoring.Signal.Isabelle -> "Isabelle"
-  | Ocaml_scoring.Signal.Agda -> "Agda"
-  | Ocaml_scoring.Signal.Proof_assistants -> "Proof assistants"
-  | Ocaml_scoring.Signal.Theorem_proving -> "Theorem proving"
-  | Ocaml_scoring.Signal.Abstract_interpretation -> "Abstract interpretation"
-  | Ocaml_scoring.Signal.Program_analysis -> "Program analysis"
-  | Ocaml_scoring.Signal.Program_verification -> "Program verification"
-
 let read_line_option () =
   match read_line () with
   | line -> if line = "" then None else Some line
@@ -42,19 +18,6 @@ let json_title fields =
   match json_optional_string fields "title" with
   | Some title -> title
   | None -> ""
-
-let json_score fields =
-  let score =
-    match List.assoc_opt "score" fields with
-    | None | Some `Null -> 0.0
-    | Some (`Int value) -> float_of_int value
-    | Some (`Float value) -> value
-    | Some _ -> invalid_arg "candidate score must be a finite number or null"
-  in
-  match classify_float score with
-  | FP_nan | FP_infinite ->
-      invalid_arg "candidate score must be a finite number or null"
-  | FP_normal | FP_subnormal | FP_zero -> score
 
 let json_mode () = Array.exists (( = ) "--json") Sys.argv
 
@@ -82,7 +45,6 @@ let evaluate_candidate_mode () =
     Ocaml_scoring.Candidate.
       {
         title = json_title fields;
-        score = json_score fields;
         description = json_optional_string fields "description";
         source = json_optional_string fields "source";
       }
@@ -93,11 +55,40 @@ let evaluate_candidate_mode () =
       [
         ("accepted", `Bool decision.accepted);
         ("reason", `String decision.reason);
-        ( "title_signals",
-          `List (List.map (fun signal -> `String signal) decision.title_signals) );
+        ( "languages",
+          `List (List.map (fun name -> `String name) decision.languages) );
       ]
   in
   print_endline (Yojson.Basic.to_string output)
+
+(* One JSON listing per input line, one JSON answer per output line. "Clear" means that
+   a language is more than an example or a bonus. *)
+let languages_mode () =
+  let text fields name = Option.value (json_optional_string fields name) ~default:"" in
+  let rec loop () =
+    match read_line () with
+    | exception End_of_file -> ()
+    | line ->
+        let fields =
+          try json_fields (Yojson.Basic.from_string line)
+          with Yojson.Json_error message -> invalid_arg ("invalid JSON: " ^ message)
+        in
+        let found =
+          Ocaml_scoring.Detect.languages ~source:(text fields "source")
+            ~title:(text fields "title")
+            ~description:(text fields "description") ()
+        in
+        let names =
+          List.map (fun (language, _) -> `String (Ocaml_scoring.Signal.name language)) found
+        in
+        let clear =
+          List.exists (fun (_, strength) -> strength <> Ocaml_scoring.Detect.Mentioned) found
+        in
+        print_endline
+          (Yojson.Basic.to_string (`Assoc [ ("languages", `List names); ("clear", `Bool clear) ]));
+        loop ()
+  in
+  loop ()
 
 let calculate_final_score_mode () =
   let line =
@@ -148,7 +139,7 @@ let scoring_mode () =
                  (fun (signal, points) ->
                    `Assoc
                      [
-                       ("name", `String (signal_name signal));
+                       ("name", `String (Ocaml_scoring.Signal.name signal));
                        ("weight", `Int points);
                      ])
                  breakdown) );
@@ -161,7 +152,7 @@ let scoring_mode () =
     Printf.printf "Signals:\n";
     List.iter
       (fun (signal, points) ->
-        Printf.printf "  +%d %s\n" points (signal_name signal))
+        Printf.printf "  +%d %s\n" points (Ocaml_scoring.Signal.name signal))
       breakdown)
 
 let () =
@@ -169,6 +160,11 @@ let () =
     (try evaluate_candidate_mode () with
     | Invalid_argument message ->
         prerr_endline ("candidate evaluator input error: " ^ message);
+        exit 2)
+  else if Array.exists (( = ) "--languages") Sys.argv then
+    (try languages_mode () with
+    | Invalid_argument message ->
+        prerr_endline ("language detector input error: " ^ message);
         exit 2)
   else if Array.exists (( = ) "--calculate-final-score") Sys.argv then
     (try calculate_final_score_mode () with

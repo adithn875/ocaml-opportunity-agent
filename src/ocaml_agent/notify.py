@@ -2,14 +2,22 @@ import argparse
 import sqlite3
 from html import unescape
 from html.parser import HTMLParser
+from itertools import islice
 
 from ocaml_agent.jane_street_collector import is_ocaml_job
+from ocaml_agent.job_tags import derive_tags
 from ocaml_agent.telegram import send_long_message
+from ocaml_agent.user_alerts import is_listed
 
 
 DB_PATH = "data/agent.db"
 TOP_N = 10
 STRONG_THRESHOLD = 60
+MAX_OTHER = 20
+STRONG_COLUMNS = (
+    "title", "company", "location", "score", "llm_score", "final_score", "description",
+    "canonical_url", "posted_date", "deadline", "type",
+)
 
 
 class _DescriptionHTMLParser(HTMLParser):
@@ -133,79 +141,47 @@ def format_date(value):
     return value.strip()
 
 
-def is_notification_eligible(title, source, description):
-    """Keep legacy Jane Street rows aligned with the collector's filter."""
+def is_notification_eligible(row):
+    """Apply the website's listing rule, and the collector's filter for Jane Street."""
 
-    if source != "Jane Street":
-        return True
+    if row["source"] == "Jane Street" and not is_ocaml_job(
+        {"position": row["title"], "overview": row["description"]}
+    ):
+        return False
 
-    return is_ocaml_job(
-        {
-            "position": title,
-            "overview": description,
-        }
-    )
+    tags = derive_tags(row["title"], row["description"], row["source"])
+    return is_listed({**row, "employment_type": row["type"], "tags": tags})
 
 
 def get_notification_rows(connection):
     """Return eligible ranked rows formatted for the notification message."""
 
-    strong_candidates = connection.execute(
-        """
-        SELECT
-            title,
-            company,
-            location,
-            score,
-            llm_score,
-            final_score,
-            description,
-            canonical_url,
-            source
-            , posted_date,
-            deadline,
-            type
-        FROM seen_items
-        WHERE final_score IS NOT NULL
-          AND final_score >= ?
-          AND COALESCE(emailed, 0) = 0
-        ORDER BY final_score DESC, score DESC, id ASC
-        """,
-        (STRONG_THRESHOLD,),
-    ).fetchall()
+    def eligible_rows(condition, limit):
+        cursor = connection.execute(
+            f"""
+            SELECT title, company, location, score, llm_score, final_score, description,
+                   canonical_url, source, posted_date, deadline, type
+            FROM seen_items
+            WHERE final_score IS NOT NULL
+              AND final_score {condition} ?
+              AND COALESCE(emailed, 0) = 0
+              -- An old role that only now got a score is not news.
+              AND COALESCE(first_seen >= datetime('now', '-14 days'), TRUE)
+            ORDER BY final_score DESC, score DESC, id ASC
+            """,
+            (STRONG_THRESHOLD,),
+        )
+        names = [column[0] for column in cursor.description]
+        rows = (dict(zip(names, row)) for row in cursor.fetchall())
+        return list(islice(filter(is_notification_eligible, rows), limit))
 
     strong_rows = [
-        row[:8] + row[9:]
-        for row in strong_candidates
-        if is_notification_eligible(
-            title=row[0],
-            source=row[8],
-            description=row[6],
-        )
-    ][:TOP_N]
-
-    other_candidates = connection.execute(
-        """
-        SELECT title, company, final_score, canonical_url, source, description
-        FROM seen_items
-        WHERE final_score IS NOT NULL
-          AND final_score < ?
-          AND COALESCE(emailed, 0) = 0
-        ORDER BY final_score DESC, score DESC, id ASC
-        """,
-        (STRONG_THRESHOLD,),
-    ).fetchall()
-
+        tuple(row[name] for name in STRONG_COLUMNS) for row in eligible_rows(">=", TOP_N)
+    ]
     other_rows = [
-        row[:4]
-        for row in other_candidates
-        if is_notification_eligible(
-            title=row[0],
-            source=row[4],
-            description=row[5],
-        )
-    ][:20]
-
+        tuple(row[name] for name in ("title", "company", "final_score", "canonical_url"))
+        for row in eligible_rows("<", MAX_OTHER)
+    ]
     return strong_rows, other_rows
 
 
@@ -240,7 +216,7 @@ def build_message(strong_rows, other_rows):
 
         lines.append(
             f"⭐ Final: {format_score(final_score)} | "
-            f"OCaml: {format_score(score, 0)} | AI: {format_score(llm_score, 0)}"
+            f"Keywords: {format_score(score, 0)} | AI: {format_score(llm_score, 0)}"
         )
 
         description_text = clean_description(description)

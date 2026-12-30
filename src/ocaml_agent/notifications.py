@@ -3,25 +3,28 @@ import json
 import os
 from datetime import UTC, datetime
 
-from .user_alerts import Supabase, is_listed, matches_profile, now, parse_time
+from .user_alerts import Supabase, backlog_urls, is_listed, matches_profile, now, parse_time
 from .telemetry import configure_error_tracking
 
 
 MAX_NOTIFICATIONS_PER_USER = 10
 
 
-def notification_candidates(jobs, last_checked_at, profile, minimum_score):
+def notification_candidates(jobs, last_checked_at, profile, minimum_score, backlog=frozenset()):
     """Return recent jobs that meet one user's existing matching settings."""
     return [
         job
         for job in jobs
         if (parse_time(job.get("first_seen")) or now()) > last_checked_at
+        and job.get("source_url") not in backlog
         and is_listed(job)
         and matches_profile(job, profile, minimum_score)
     ][:MAX_NOTIFICATIONS_PER_USER]
 
 
-def create_inbox_notifications(supabase: Supabase, current_time: datetime | None = None) -> int:
+def create_inbox_notifications(
+    supabase: Supabase, current_time: datetime | None = None, backlog=frozenset()
+) -> int:
     """Persist new matched jobs before attempting any delivery channel."""
     current_time = current_time or now()
     profiles = {
@@ -37,7 +40,7 @@ def create_inbox_notifications(supabase: Supabase, current_time: datetime | None
         for row in supabase.select("user_notification_states", {"select": "*"})
     }
     jobs = supabase.select(
-        "jobs", {"select": "*", "order": "first_seen.desc", "limit": "200"}
+        "jobs", {"select": "*", "order": "first_seen.desc", "limit": "500"}
     )
     created = 0
 
@@ -57,6 +60,7 @@ def create_inbox_notifications(supabase: Supabase, current_time: datetime | None
             last_checked_at,
             profiles.get(user_id),
             float(preference.get("minimum_score") or 0),
+            backlog,
         )
         for job in matches:
             supabase.upsert(
@@ -102,7 +106,7 @@ def send_web_push(supabase: Supabase) -> int:
         first_job = jobs[pending[0]["job_id"]]
         payload = json.dumps(
             {
-                "title": "New OCaml opportunities",
+                "title": "New functional programming jobs",
                 "body": f"{len(pending)} new match(es), including {first_job['title']}",
                 "url": "https://ocaml-agent.pages.dev/#notifications",
             }
@@ -154,7 +158,7 @@ def main() -> None:
     supabase = Supabase(
         os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     )
-    created = create_inbox_notifications(supabase)
+    created = create_inbox_notifications(supabase, backlog=backlog_urls())
     pushed = send_web_push(supabase)
     print(f"Notifications: {created} inbox records, {pushed} push deliveries.")
 

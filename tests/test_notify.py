@@ -28,6 +28,7 @@ class NotificationTests(unittest.TestCase):
                 canonical_url TEXT,
                 source TEXT,
                 emailed INTEGER,
+                first_seen TEXT,
                 posted_date TEXT,
                 deadline TEXT,
                 type TEXT
@@ -101,7 +102,7 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("OCaml Developer", message)
         self.assertIn("Functional Programmer", message)
         self.assertIn("Final: N/A", message)
-        self.assertIn("OCaml: N/A", message)
+        self.assertIn("Keywords: N/A", message)
         self.assertIn("AI: N/A", message)
 
     def test_legacy_jane_street_rows_are_rechecked_before_notification(self):
@@ -121,6 +122,7 @@ class NotificationTests(unittest.TestCase):
                 canonical_url TEXT,
                 source TEXT,
                 emailed INTEGER,
+                first_seen TEXT,
                 posted_date TEXT,
                 deadline TEXT,
                 type TEXT
@@ -207,6 +209,7 @@ class NotificationTests(unittest.TestCase):
                 canonical_url TEXT,
                 source TEXT,
                 emailed INTEGER,
+                first_seen TEXT,
                 posted_date TEXT,
                 deadline TEXT,
                 type TEXT
@@ -251,6 +254,35 @@ class NotificationTests(unittest.TestCase):
         connection.close()
 
         self.assertEqual([row[0] for row in strong_rows], ["Compiler Engineer"])
+
+    def test_old_and_backlog_roles_are_not_announced(self):
+        connection = sqlite3.connect(":memory:")
+        connection.execute(
+            """
+            CREATE TABLE seen_items (
+                id INTEGER PRIMARY KEY, title TEXT, company TEXT, location TEXT, score REAL,
+                llm_score REAL, final_score REAL, description TEXT, canonical_url TEXT,
+                source TEXT, emailed INTEGER, first_seen TEXT, posted_date TEXT, deadline TEXT,
+                type TEXT
+            )
+            """
+        )
+        connection.executemany(
+            """
+            INSERT INTO seen_items (title, description, llm_score, final_score, emailed, first_seen)
+            VALUES (?, ?, ?, 80, ?, datetime('now', ?))
+            """,
+            [
+                ("New", "Write Haskell.", 90, 0, "-1 day"),
+                ("Old", "Write Haskell.", 90, 0, "-60 days"),
+                ("Backlog", "Write Haskell.", 90, 2, "-1 day"),
+                ("Compilers only", "Build LLVM.", 90, 0, "-1 day"),
+                ("Low relevance", "Haskell is a plus.", 20, 0, "-1 day"),
+            ],
+        )
+        strong_rows, _ = notify.get_notification_rows(connection)
+        connection.close()
+        self.assertEqual([row[0] for row in strong_rows], ["New"])
 
     def test_dry_run_neither_sends_nor_marks_records(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

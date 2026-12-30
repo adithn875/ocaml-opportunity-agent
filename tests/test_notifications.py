@@ -17,6 +17,7 @@ class NotificationTests(unittest.TestCase):
             {
                 "id": 1,
                 "title": "OCaml Compiler Engineer",
+                "tags": ["OCaml"],
                 "description": "Compiler tooling",
                 "remote": "remote-worldwide",
                 "final_score": 90,
@@ -27,6 +28,7 @@ class NotificationTests(unittest.TestCase):
             {
                 "id": 2,
                 "title": "Old OCaml role",
+                "tags": ["OCaml"],
                 "description": "OCaml",
                 "remote": "remote-worldwide",
                 "final_score": 90,

@@ -1,10 +1,12 @@
 
 import sqlite3
+import tempfile
 import unittest
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest.mock import Mock, patch
 
-from ocaml_agent import user_alerts
+from ocaml_agent import db, notifications, user_alerts
 
 
 class UserAlertTests(unittest.TestCase):
@@ -221,6 +223,7 @@ class UserAlertTests(unittest.TestCase):
 
         job = {
             "id": 1,
+            "tags": ["OCaml"],
             "title": "OCaml Compiler Engineer",
             "company": "Example",
             "description": "Build OCaml compiler infrastructure.",
@@ -373,6 +376,7 @@ class UserAlertTests(unittest.TestCase):
         job = {
             "id": 7,
             "title": "OCaml Engineer",
+            "tags": ["OCaml"],
             "final_score": 90,
             "source_url": "https://example.com/jobs/7",
             "first_seen": current_time.isoformat(),
@@ -408,12 +412,15 @@ class UserAlertTests(unittest.TestCase):
     def test_only_jobs_listed_on_the_website_are_sent(self):
         listed = {
             "source": "Inria", "final_score": 60, "llm_score": 35,
-            "description": "Compilers", "closed_at": None,
+            "description": "Compilers", "closed_at": None, "tags": ["Haskell"],
         }
         examples = (
             (True, {}),
             (True, {"llm_score": 0, "description": None}),
             (False, {"llm_score": 34}),
+            (False, {"tags": []}),
+            (False, {"tags": None}),
+            (True, {"tags": [], "source": "Suggested"}),
             (False, {"final_score": None, "llm_score": None}),
             (False, {"closed_at": "2026-12-30T08:00:00+00:00"}),
             (False, {"source": "agent-search:hn"}),
@@ -433,13 +440,48 @@ class UserAlertTests(unittest.TestCase):
             self.assertEqual(user_alerts.send_due_alerts(supabase, current_time), 0)
         send_message.assert_not_called()
 
+    def test_old_roles_of_a_new_source_are_not_sent(self):
+        current_time = datetime(2026, 12, 31, 12, tzinfo=UTC)
+        jobs = [
+            {
+                "id": number, "title": "Haskell Engineer", "tags": ["Haskell"], "final_score": 90,
+                "source_url": f"https://example.com/jobs/{number}",
+                "first_seen": current_time.isoformat(),
+            }
+            for number in (1, 2)
+        ]
+        supabase = Mock()
+        supabase.select.side_effect = lambda table, query: {
+            "telegram_subscriptions": [{"user_id": "user-123", "chat_id": 12345}],
+            "jobs": jobs,
+        }.get(table, [])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "agent.db"
+            with db.connect(path) as connection:
+                connection.executemany(
+                    "INSERT INTO seen_items (canonical_url, title, emailed) VALUES (?, 'x', ?)",
+                    [("https://example.com/jobs/1", 2), ("https://example.com/jobs/2", 0)],
+                )
+            backlog = user_alerts.backlog_urls(path)
+            self.assertEqual(user_alerts.backlog_urls(Path(directory) / "missing.db"), set())
+        with patch.object(user_alerts, "send_long_message_to_chat") as send_message:
+            user_alerts.send_due_alerts(supabase, current_time, backlog)
+        (_, text), _ = send_message.call_args
+        self.assertIn("https://example.com/jobs/2", text)
+        self.assertNotIn("https://example.com/jobs/1", text)
+        self.assertEqual([
+            job["id"] for job in notifications.notification_candidates(
+                jobs, current_time - timedelta(days=1), {}, 0, backlog
+            )
+        ], [2])
+
     def test_a_failed_delivery_record_does_not_cause_a_second_message(self):
         current_time = datetime(2026, 12, 4, 12, tzinfo=UTC)
         supabase = Mock()
         supabase.select.side_effect = lambda table, query: {
             "telegram_subscriptions": [{"user_id": "user-123", "chat_id": 12345}],
             "jobs": [{
-                "id": 1, "title": "OCaml Engineer", "final_score": 90,
+                "id": 1, "title": "OCaml Engineer", "tags": ["OCaml"], "final_score": 90,
                 "source_url": "https://example.com/jobs/1",
             }],
         }.get(table, [])
@@ -460,6 +502,7 @@ class UserAlertTests(unittest.TestCase):
         job = {
             "id": 9,
             "title": "OCaml Engineer",
+            "tags": ["OCaml"],
             "final_score": 90,
             "source_url": "https://example.com/jobs/9",
             "first_seen": current_time.isoformat(),
@@ -503,6 +546,7 @@ class UserAlertTests(unittest.TestCase):
         job = {
             "id": 10,
             "title": "OCaml Engineer",
+            "tags": ["OCaml"],
             "final_score": 90,
             "source_url": "https://example.com/jobs/10",
             "first_seen": current_time.isoformat(),

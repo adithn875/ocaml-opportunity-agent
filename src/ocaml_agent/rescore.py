@@ -10,6 +10,7 @@ from . import llm_score
 from .llm_score import DailyLimitReached, complete_patiently
 from .ocaml_ranking import calculate_final_score
 from .score_jobs import score_job as deterministic_score
+from .user_alerts import MIN_RELEVANCE
 
 DB_PATH = Path("data/agent.db")
 
@@ -20,10 +21,12 @@ FEED_MAX_AGES = {
     "OCaml.org jobs": timedelta(days=180),
     "TYPES/announce": timedelta(days=60),
     "Suggested": timedelta(days=60),
+    "Elixir Forum": timedelta(days=90),
+    "Haskell Discourse": timedelta(days=90),
 }
 SOURCE_MAX_AGE = timedelta(days=7)
 
-REASONS = ("requested", "contradictory", "current", "newly eligible")
+REASONS = ("requested", "contradictory", "hidden", "newly eligible")
 
 
 def parse_date(value):
@@ -75,6 +78,9 @@ def with_current_keyword_score(row):
 def select_jobs(connection, now, requested=()):
     """Return (reason, job) pairs, with jobs that are current on the site first.
 
+    "Hidden" jobs are current, name a functional language, and were hidden by a
+    score from older instructions. Listed jobs keep their scores.
+
     `requested` holds the IDs of jobs to rescore whatever their scores are.
 
     Rescored jobs no longer match any reason.
@@ -89,8 +95,13 @@ def select_jobs(connection, now, requested=()):
         elif job["llm_score"] is None:
             if llm_score.rejection_reason(job) is None:
                 selected.append(("newly eligible", job))
-        elif job["llm_model"] != llm_score.SCORED_BY and is_current(job, now):
-            selected.append(("current", job))
+        elif (
+            job["llm_model"] != llm_score.SCORED_BY
+            and job["llm_score"] < MIN_RELEVANCE
+            and is_current(job, now)
+            and llm_score.rejection_reason(job) is None
+        ):
+            selected.append(("hidden", job))
 
     return sorted(
         selected,
@@ -122,7 +133,9 @@ def save(connection, job, scores, final_score):
             practicality_score = ?,
             opportunity_class = ?,
             practicality_reason = ?,
-            final_score = ?
+            final_score = ?,
+            -- An old job is not news, so it stays out of the digest.
+            emailed = MAX(COALESCE(emailed, 0), 1)
         WHERE id = ?
         """,
         (

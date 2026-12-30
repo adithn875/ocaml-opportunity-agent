@@ -12,3 +12,6 @@ sentry-sdk==3.1.0
 
 # Direct HTTP client used by the newer collectors and the link checker
 requests==2.34.2
+
+# robots.txt rules with wildcards, for the forum collector
+protego==0.7.0

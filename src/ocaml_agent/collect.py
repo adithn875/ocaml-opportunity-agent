@@ -2,11 +2,12 @@ import os
 import signal
 import time
 import traceback
+from functools import partial
 from pathlib import Path
 
 from . import db
 from . import collector
-from . import discuss_collector
+from . import forum_collector
 from . import hnhiring_collector
 from . import jane_street_collector
 from . import ocamlpro_collector
@@ -97,6 +98,37 @@ def record_source_run(name, status, duration_seconds, new_items, error=None):
     con.close()
 
 
+def newest_id():
+    con = db.connect(DB_PATH)
+    newest = con.execute("SELECT COALESCE(MAX(id), 0) FROM seen_items").fetchone()[0]
+    con.close()
+    return newest
+
+
+def mark_backlog(name, last_old_id):
+    """Keep the roles a new source already had out of every alert and digest.
+
+    They are not news. This covers a collector's first successful run, and the
+    first roles from an employer or forum that was just added to a collector.
+    """
+    con = db.connect(DB_PATH)
+    is_first_run = con.execute(
+        "SELECT 1 FROM source_runs WHERE source = ? AND status = 'ok'", (name,)
+    ).fetchone() is None
+    con.execute(
+        """
+        UPDATE seen_items SET emailed = 2
+        WHERE id > :last_old_id
+          AND (:is_first_run OR source NOT IN (
+              SELECT source FROM seen_items WHERE id <= :last_old_id AND source IS NOT NULL
+          ))
+        """,
+        {"last_old_id": last_old_id, "is_first_run": is_first_run},
+    )
+    con.commit()
+    con.close()
+
+
 def run_collector(name, function):
     print("\n" + "=" * 60)
     print(f"RUNNING: {name}")
@@ -104,9 +136,14 @@ def run_collector(name, function):
 
     started_at = time.monotonic()
     before = database_count()
+    last_old_id = newest_id()
 
     try:
-        run_with_timeout(function)
+        try:
+            run_with_timeout(function)
+        finally:
+            # A run that fails can still have saved some roles.
+            mark_backlog(name, last_old_id)
         after = database_count()
         new_items = after - before
         record_source_run(
@@ -135,14 +172,19 @@ def run_collector(name, function):
 
 
 def main():
-    print("Starting OCaml Opportunity Agent collection...")
+    print("Starting collection...")
     initial_count = database_count()
     print(f"Initial database records: {initial_count}")
 
     collectors = [
         ("OCaml.org", collector.main),
-        ("OCaml Discuss", discuss_collector.main),
-        ("HN Who's Hiring", hnhiring_collector.main),
+        *(
+            (forum.source.removesuffix(" Jobs"), partial(forum_collector.main, forum))
+            for forum in forum_collector.FORUMS if forum.allowed
+        ),
+        # A collector's first successful run stores a backlog, which causes no alerts.
+        # So give a collector a new name when it starts to read more kinds of roles.
+        ("Hacker News", hnhiring_collector.main),
         ("Jane Street", lambda: jane_street_collector.save_jobs(
             jane_street_collector.collect_ocaml_jobs()
         )),
@@ -160,9 +202,9 @@ def main():
 
         ("FP Launchpad", fp_launchpad_collector.main),
         ("TYPES/announce", types_collector.main),
-        ("Employer job feeds", employer_boards_collector.main),
+        ("Employer feeds", employer_boards_collector.main),
         # Last, so that a role we also read from its employer keeps the full description.
-        ("FVjobs", fvjobs_collector.main),
+        ("FVjobs roles", fvjobs_collector.main),
     ]
 
     results = []

@@ -7,7 +7,8 @@ from pathlib import Path
 from urllib import error, request
 
 from . import db
-from .job_tags import derive_tags
+from .forum_collector import EXCERPT_SOURCES, excerpt
+from .job_tags import language_tags
 from .telemetry import configure_error_tracking
 
 
@@ -97,8 +98,11 @@ def load_jobs(database_path: Path | str = DB_PATH) -> list[dict]:
         "link_ok_at",
     )
     jobs = [dict(zip(fields, row)) for row in rows]
-    for job in jobs:
-        job["tags"] = derive_tags(job["title"], job["description"])
+    for job, tags in zip(jobs, language_tags(jobs)):
+        job["tags"] = tags
+        # The full post stays in the private database. Only an excerpt is published.
+        if job["source"] in EXCERPT_SOURCES:
+            job["description"] = excerpt(job["description"])
     return jobs
 
 

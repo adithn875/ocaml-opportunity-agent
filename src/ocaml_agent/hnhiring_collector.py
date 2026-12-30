@@ -1,4 +1,4 @@
-"""Collect OCaml jobs from the latest Hacker News "Who is hiring?" thread.
+"""Collect functional programming jobs from the latest Hacker News "Who is hiring?" thread.
 
 Uses the public Algolia API for Hacker News. Older threads are never read.
 """
@@ -10,11 +10,16 @@ from pathlib import Path
 
 import requests
 
+from .job_tags import find_languages
 
 THREADS_URL = "https://hn.algolia.com/api/v1/search_by_date"
 COMMENTS_URL = "https://hn.algolia.com/api/v1/search"
 THREAD_TITLE = "Ask HN: Who is hiring?"
 MAX_TITLE_LENGTH = 150
+SEARCHES = (
+    "ocaml", "haskell", "rust", "scala", "elixir", "erlang", "F#", "lean", "rocq", "coq",
+    "agda", "idris", "purescript", "clojure", "functional programming",
+)
 
 DB_PATH = Path("data/agent.db")
 
@@ -43,12 +48,8 @@ def plain_text(html):
 
 
 def parse_comment(comment):
-    """Convert one top-level comment to a job, or None if it is not about OCaml."""
+    """Convert one top-level comment to a job."""
     text = plain_text(comment["comment_text"])
-
-    if not re.search(r"\bocaml\b", text, re.IGNORECASE):
-        return None
-
     first_line = " ".join(text.split("\n", 1)[0].split())
     company, separator, _ = first_line.partition("|")
 
@@ -62,38 +63,45 @@ def parse_comment(comment):
 
 
 def collect_jobs():
-    """Return the OCaml jobs in the latest thread."""
+    """Return the posts that name a functional language, and whether they clearly use it."""
     thread_id = latest_thread_id()
-    comments = fetch_hits(
-        COMMENTS_URL,
-        query="ocaml",
-        tags=f"comment,story_{thread_id}",
-        typoTolerance="false",
-        hitsPerPage=1000,
-    )
-
-    jobs = [
-        job
-        for comment in comments
+    # One post can match several searches. Its ID keeps it once.
+    comments = {
+        comment["objectID"]: comment
+        for query in SEARCHES
+        for comment in fetch_hits(
+            COMMENTS_URL,
+            query=query,
+            tags=f"comment,story_{thread_id}",
+            typoTolerance="false",
+            hitsPerPage=1000,
+        )
         if str(comment["parent_id"]) == str(thread_id)
-        and (job := parse_comment(comment))
-    ]
-    print(f"Thread {thread_id}: {len(jobs)} OCaml jobs in {len(comments)} matches")
-    return jobs
+    }
+    posts = [parse_comment(comment) for comment in comments.values()]
+    for post, found in zip(posts, find_languages(posts)):
+        post["is_relevant"] = found["clear"]
+    relevant = sum(post["is_relevant"] for post in posts)
+    print(f"Thread {thread_id}: {relevant} jobs in {len(posts)} matching posts")
+    return posts
 
 
 def save_jobs(jobs):
-    """Insert new jobs. A repeat sighting only refreshes last_seen."""
+    """Insert new relevant jobs. A repeat sighting only refreshes last_seen."""
     con = sqlite3.connect(DB_PATH)
+    # Also refresh jobs the current rules would not add, or they would look closed.
+    con.executemany(
+        "UPDATE seen_items SET last_seen = CURRENT_TIMESTAMP WHERE canonical_url = :url", jobs
+    )
     con.executemany(
         """
         INSERT INTO seen_items (
             canonical_url, title, company, posted_date, source, description
         )
         VALUES (:url, :title, :company, :posted_date, 'HN Who''s Hiring', :description)
-        ON CONFLICT(canonical_url) DO UPDATE SET last_seen = CURRENT_TIMESTAMP
+        ON CONFLICT(canonical_url) DO NOTHING
         """,
-        jobs,
+        [job for job in jobs if job["is_relevant"]],
     )
     con.commit()
     con.close()

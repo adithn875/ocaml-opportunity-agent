@@ -14,7 +14,7 @@ class CandidateDecision:
 
     accepted: bool
     reason: str
-    title_signals: tuple[str, ...]
+    languages: tuple[str, ...]
     description: str | None = None
 
 
@@ -27,7 +27,7 @@ class Candidate:
     company: str | None
     score: float
     reason: str
-    title_signals: tuple[str, ...]
+    languages: tuple[str, ...]
     description: str | None
 
 
@@ -36,13 +36,6 @@ def has_description(job: Mapping[str, object]) -> bool:
 
     description = job.get("description")
     return isinstance(description, str) and bool(description.strip())
-
-
-def title_signals(title: str | None) -> tuple[str, ...]:
-    """Return OCaml-evaluated relevance signals present in a title."""
-
-    decision = evaluate_candidate({"title": title})
-    return tuple(decision["title_signals"])
 
 
 def is_non_opportunity_title(title: str | None) -> bool:
@@ -72,13 +65,13 @@ def decide(job: Mapping[str, object]) -> CandidateDecision:
                 "Jane Street listing lacks substantive OCaml or "
                 "programming-language evidence"
             ),
-            title_signals=tuple(decision["title_signals"]),
+            languages=tuple(decision["languages"]),
         )
 
     return CandidateDecision(
         accepted=decision["accepted"],
         reason=decision["reason"],
-        title_signals=tuple(decision["title_signals"]),
+        languages=tuple(decision["languages"]),
     )
 
 
@@ -106,7 +99,7 @@ def get_candidates(connection: sqlite3.Connection) -> list[Candidate]:
                     company=values["company"],
                     score=float(values["score"] or 0),
                     reason=decision.reason,
-                    title_signals=decision.title_signals,
+                    languages=decision.languages,
                     description=values["description"],
                 )
             )

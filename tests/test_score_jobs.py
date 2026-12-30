@@ -48,7 +48,7 @@ class ScoreJobsTests(unittest.TestCase):
             }
         )
 
-        self.assertEqual(score, 55)
+        self.assertEqual(score, 30)
 
     def test_line_break_in_title_does_not_shift_other_fields(self):
         job = {
@@ -58,7 +58,7 @@ class ScoreJobsTests(unittest.TestCase):
             "description": "Work on an OCaml compiler.",
         }
 
-        self.assertEqual(score_job(job), 55)
+        self.assertEqual(score_job(job), 30)
         self.assertEqual(
             score_job(job), score_job({**job, "title": "Software Engineer"})
         )

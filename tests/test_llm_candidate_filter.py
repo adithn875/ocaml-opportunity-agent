@@ -78,9 +78,7 @@ class LlmSummaryTests(unittest.TestCase):
             "Eligible: 2",
             "Scored: 1",
             "Failed: 1",
-            "Rejected: 2 - score N is below the 30-point threshold "
-            "without an explicit title signal",
-            "Rejected: 1 - no deterministic OCaml-relevance evidence",
+            "Rejected: 3 - no functional language is part of the listing",
         ):
             self.assertIn(line + "\n", output)
         self.assertNotIn("::warning::", output)
@@ -118,7 +116,8 @@ class LlmCandidateFilterTests(unittest.TestCase):
                         llm_model TEXT,
                         practicality_score INTEGER,
                         opportunity_class TEXT,
-                        practicality_reason TEXT
+                        practicality_reason TEXT,
+                        emailed INTEGER DEFAULT 0
                     )
                     """
                 )

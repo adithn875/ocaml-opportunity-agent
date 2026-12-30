@@ -30,11 +30,30 @@ aggregators:
 
   - name: OCaml Discuss Jobs
     url: "https://discuss.ocaml.org/c/community/jobs/14"
-    method: rss
+    api: "https://discuss.ocaml.org/c/community/jobs/14.json"
+    method: json_api
     status: verified
-    note: "HTTP 200. Prefer the RSS feed if available."
+    note: "robots.txt forbids the category RSS feed, but not the JSON pages."
 
-  - name: HN Who's Hiring (OCaml)
+  - name: Elixir Forum
+    url: "https://forum.elixirforum.com/c/jobs-member-profiles/elixir-jobs/16"
+    api: "https://forum.elixirforum.com/c/jobs-member-profiles/elixir-jobs/16.json"
+    method: json_api
+    status: to_verify
+    note: >
+      Switched off. The terms forbid republishing content without written
+      permission (checked 30 December 2026).
+
+  - name: Haskell Discourse
+    url: "https://discourse.haskell.org/c/jobs/9"
+    api: "https://discourse.haskell.org/c/jobs/9.json"
+    method: json_api
+    status: to_verify
+    note: >
+      Switched off. The terms forbid automated access to the forum
+      (checked 30 December 2026).
+
+  - name: HN Who's Hiring
     url: "https://news.ycombinator.com/submitted?id=whoishiring"
     api: "https://hn.algolia.com/api/v1/search"
     method: json_api

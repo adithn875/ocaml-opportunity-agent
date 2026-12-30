@@ -105,8 +105,10 @@ class EmployerBoardTests(TemporaryDatabase):
         {
             "title": "Formal Verification Engineer", "jobUrl": "https://example.org/1",
             "location": "London", "publishedAt": "2026-12-01T10:00:00Z",
-            "descriptionPlain": "Prove things.", "isListed": True,
+            "descriptionPlain": "Prove things in Lean 4.", "isListed": True,
         },
+        {"title": "Verification Engineer", "jobUrl": "https://example.org/6", "descriptionPlain": "Prove things."},
+        {"title": "Data Engineer", "jobUrl": "https://example.org/7", "descriptionPlain": "Python, Java, Go or Scala."},
         {"title": "Account Manager", "jobUrl": "https://example.org/2", "descriptionPlain": "Sales."},
         {"title": "Engineer", "jobUrl": "https://example.org/3", "descriptionPlain": "OCaml", "isListed": False},
     ]
@@ -115,13 +117,21 @@ class EmployerBoardTests(TemporaryDatabase):
         "first_published": "2026-12-02T10:00:00-05:00", "content": "&lt;p&gt;OCaml&lt;/p&gt;",
     }]
 
+    LEVER = [{
+        "text": "Backend Engineer", "hostedUrl": "https://example.org/8",
+        "createdAt": 1796083200000, "categories": {"location": "Athens"},
+        "description": "<p>About us</p>", "lists": [{"text": "Work", "content": "<li>Write Scala</li>"}],
+    }]
+
     def test_only_relevant_listed_roles_are_saved(self):
-        boards = (("A", "ashby", "a"), ("B", "greenhouse", "b"), ("C", "ashby", "c"))
+        boards = (
+            ("A", "ashby", "a"), ("B", "greenhouse", "b"), ("C", "ashby", "c"), ("D", "lever", "d"),
+        )
 
         def fetch_board(platform, slug):
             if slug == "c":
                 raise requests.ConnectionError
-            return self.ASHBY if platform == "ashby" else self.GREENHOUSE
+            return {"ashby": self.ASHBY, "greenhouse": self.GREENHOUSE, "lever": self.LEVER}[platform]
 
         with (
             patch.object(employer_boards_collector, "BOARDS", boards),
@@ -131,9 +141,24 @@ class EmployerBoardTests(TemporaryDatabase):
             employer_boards_collector.main()
 
         self.assertEqual(self.rows("title, company, location, posted_date, source, description"), [
-            ("Formal Verification Engineer", "A", "London", "2026-12-01", "A", "Prove things."),
+            ("Formal Verification Engineer", "A", "London", "2026-12-01", "A", "Prove things in Lean 4."),
             ("Engineer", "B", "Paris", "2026-12-02", "B", "<p>OCaml</p>"),
+            ("Backend Engineer", "D", "Athens", "2026-12-01", "D",
+             "<p>About us</p>\n<p>Work</p><li>Write Scala</li>\n"),
         ])
+
+    def test_an_open_role_stays_open_when_the_rule_no_longer_accepts_it(self):
+        self.connection.execute(
+            "INSERT INTO seen_items (canonical_url, title, source, last_seen)"
+            " VALUES ('https://example.org/2', 'Account Manager', 'A', '2026-01-01')"
+        )
+        self.connection.commit()
+        jobs = [{**employer_boards_collector.parse_job("A", "ashby", entry), "is_relevant": False}
+                for entry in self.ASHBY]
+        employer_boards_collector.save_jobs(jobs)
+        ((title, last_seen),) = self.rows("title, last_seen")
+        self.assertEqual(title, "Account Manager")
+        self.assertGreater(last_seen, "2026-12-01")
 
     def test_failure_of_every_board_is_an_error(self):
         with patch.object(employer_boards_collector, "fetch_board", side_effect=requests.ConnectionError):
@@ -155,10 +180,11 @@ class FVjobsTests(TemporaryDatabase):
         with patch.object(fvjobs_collector, "fetch_entries", return_value=entries):
             fvjobs_collector.save_jobs(fvjobs_collector.collect_jobs(NOW.date()))
 
-    def test_only_checked_ocaml_and_rocq_roles_are_saved(self):
+    def test_only_checked_roles_with_a_functional_language_are_saved(self):
         roles = (
             {},
-            {"url": "https://example.org/2", "stack": ["Lean", "SMT"]},
+            {"url": "https://example.org/2", "stack": ["Rust", "SMT"]},
+            {"url": "https://example.org/6", "stack": ["Isabelle"], "notes": None},
             {"url": "https://example.org/3", "last_verified": "2026-11-02"},
             {"url": "https://example.org/4", "posted": "2022-07-30"},
             {"url": "javascript:alert(1)"},
@@ -252,10 +278,10 @@ class SuggestionTests(TemporaryDatabase):
         self.assertTrue(is_listed(job))
         self.assertFalse(is_listed({**job, "source": "Jane Street"}))
 
-    def test_mailing_list_posts_need_some_evidence(self):
-        post = {"title": "Undergraduate PL internship", "source": "TYPES/announce", "description": "Text"}
-        self.assertTrue(decide({**post, "score": 15}).accepted)
-        self.assertFalse(decide({**post, "score": 0}).accepted)
+    def test_mailing_list_posts_need_a_functional_language(self):
+        post = {"title": "Undergraduate PL internship", "source": "TYPES/announce"}
+        self.assertTrue(decide({**post, "description": "Proofs in Rocq."}).accepted)
+        self.assertFalse(decide({**post, "description": "Formal methods."}).accepted)
 
 
 if __name__ == "__main__":
