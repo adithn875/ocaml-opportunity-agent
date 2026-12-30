@@ -11,7 +11,7 @@ const elements = {
   queryFilter: find("#query"),
   typeFilter: find("#type-filter"),
   locationFilter: find("#location-filter"),
-  topicFilter: find("#topic-filter"),
+  languageFilter: find("#language-filter"),
   sourceFilter: find("#source-filter"),
   olderFilter: find("#older-filter"),
   sortFilter: find("#sort-filter"),
@@ -45,7 +45,7 @@ for (const input of [elements.queryFilter, elements.locationFilter]) {
   });
 }
 for (const control of [
-  elements.typeFilter, elements.topicFilter, elements.sourceFilter,
+  elements.typeFilter, elements.languageFilter, elements.sourceFilter,
   elements.olderFilter, elements.sortFilter,
 ]) {
   control.addEventListener("change", applyNow);

@@ -1,14 +1,14 @@
 import { externalHttpUrl } from "./external-url.js";
 import {
   companyLabel, descriptionBody, displayTitle, expandLocation, fold, groupKey, htmlToText as parseHtml,
-  jobType, linkLabel, ocamlSentence, sourceName, summarize,
+  jobType, languageSentence, linkLabel, sourceName, summarize,
 } from "./job-display.js";
 import { dateLabel, formatDate, hasEnded, isCurrent, isListed, listingDate, parseDate, withoutCopies } from "./job-status.js";
+import { findLanguage, jobLanguages, LANGUAGES } from "./languages.js";
 
 export const MAX_JOBS = 1000;
 export const JOB_FILE_MAX_AGE_DAYS = 2;
 export const CARDS_PER_PAGE = 20;
-export const MAX_TAGS = 4;
 export const JOB_LIST_FIELDS = [
   "id", "source_url", "title", "company", "description", "location", "source",
   "posted_date", "last_seen_at", "tags", "employment_type", "llm_score", "final_score", "first_seen",
@@ -16,6 +16,8 @@ export const JOB_LIST_FIELDS = [
 ].join(", ");
 
 const NO_DESCRIPTION = "No description provided. See the original listing.";
+// Links from before the site had a Language filter.
+const OLD_TOPICS = { "Rocq / Coq": "Rocq", "Functional programming": "Other functional" };
 const LOAD_ERROR = "We couldn't load the jobs. Please try again.";
 
 async function fetchJobFile() {
@@ -39,12 +41,12 @@ export function createPublicJobFeed({
 }) {
   const {
     message, jobsElement, moreButton, queryFilter, typeFilter, locationFilter,
-    topicFilter, sourceFilter, olderFilter, sortFilter,
+    languageFilter, sourceFilter, olderFilter, sortFilter,
   } = elements;
   // Filter controls and their names in the page address.
   const fields = {
     q: queryFilter, type: typeFilter, location: locationFilter,
-    topic: topicFilter, source: sourceFilter, sort: sortFilter,
+    language: languageFilter, source: sourceFilter, sort: sortFilter,
   };
   let listings = null;
   // The published page already lists the roles, so they stay on screen during the first load.
@@ -70,6 +72,7 @@ export function createPublicJobFeed({
     const location = expandLocation(job.location);
     const text = htmlToText(job.description);
     const type = jobType(job);
+    const languages = jobLanguages(job);
     return {
       job,
       title,
@@ -79,11 +82,11 @@ export function createPublicJobFeed({
       type,
       url: externalHttpUrl(job.source_url),
       source: sourceName(job.source),
-      tags: job.tags || [],
+      languages,
       current: isCurrent(job, now()),
       time: listingDate(job)?.valueOf() ?? 0,
       score: Number(job.final_score) || 0,
-      searchText: fold([job.title, job.company, text, job.location, location, type, ...(job.tags || [])].join(" ")),
+      searchText: fold([job.title, job.company, text, job.location, location, type, ...languages].join(" ")),
       placeText: fold([job.title, job.location, location].join(" ")),
     };
   }
@@ -95,7 +98,7 @@ export function createPublicJobFeed({
       words.every((word) => listing.searchText.includes(word))
       && listing.placeText.includes(place)
       && (!typeFilter.value || listing.type === typeFilter.value)
-      && (!topicFilter.value || listing.tags.includes(topicFilter.value))
+      && (!languageFilter.value || listing.languages.includes(languageFilter.value))
       && (!sourceFilter.value || listing.source === sourceFilter.value)
     ));
   }
@@ -167,6 +170,15 @@ export function createPublicJobFeed({
     return link;
   }
 
+  /** What the listing says about its main language, unless the card already shows it. */
+  function createMention({ languages: [language], title, text }, summary) {
+    if (!language || findLanguage(`${title} ${summary}`, language)) return null;
+    const sentence = languageSentence(text, language);
+    if (!sentence) return null;
+    const name = language === "Other functional" ? findLanguage(sentence, language)[0] : language;
+    return element("p", "job-mention", `What it says about ${name}: “${sentence}”`);
+  }
+
   function createCard(group) {
     const [first] = group;
     const card = element("article", "job-card");
@@ -174,11 +186,10 @@ export function createPublicJobFeed({
     title.tabIndex = -1;
     const locations = [...new Set(group.map(({ location }) => location).filter(Boolean))];
     const summary = summarize(group.find((listing) => listing.summary)?.summary || "") || NO_DESCRIPTION;
-    const mention = /\bocaml\b/i.test(`${first.title} ${summary}`) ? "" : ocamlSentence(first.text);
+    const languages = [...new Set(group.flatMap((listing) => listing.languages))];
     const tags = element("div", "job-tags");
-    for (const tag of [...new Set(group.flatMap((listing) => listing.tags))].slice(0, MAX_TAGS)) {
-      tags.append(element("span", "", tag));
-    }
+    for (const language of languages) tags.append(element("span", "", language));
+    const mention = createMention(first, summary);
     const dates = element("p", "job-meta");
     if (!first.current) {
       const endedLabel = first.type === "Event" ? "Ended" : "Deadline passed";
@@ -187,12 +198,12 @@ export function createPublicJobFeed({
     }
     dates.append(element("span", "", dateLabel(first.job, now())));
     card.append(
+      tags,
       element("p", "job-company", companyLabel(first.job)),
       title,
       element("p", "job-meta", [locations.join("; "), first.type].filter(Boolean).join(" · ")),
       element("p", "job-summary", summary),
-      ...(mention ? [element("p", "job-mention", `What it says about OCaml: “${mention}”`)] : []),
-      tags,
+      ...(mention ? [mention] : []),
       dates,
       createLinks(group),
       createReportLink(first),
@@ -231,6 +242,17 @@ export function createPublicJobFeed({
     return panel;
   }
 
+  /** Each language with its number of cards. Languages without a role are left out. */
+  function showLanguages(selected = languageFilter.value) {
+    const groups = groupListings(listings.filter(({ current }) => current || olderFilter.checked));
+    const options = LANGUAGES.map((language) => {
+      const count = groups.filter((group) => group.some(({ languages }) => languages.includes(language))).length;
+      return count || language === selected ? createOption(`${language} (${count})`, language) : null;
+    });
+    languageFilter.replaceChildren(createOption("All languages", ""), ...options.filter(Boolean));
+    languageFilter.value = LANGUAGES.includes(selected) ? selected : "";
+  }
+
   function renderJobs() {
     if (!listings) return;
     const matches = matchingListings();
@@ -246,6 +268,7 @@ export function createPublicJobFeed({
 
   function writeSearch() {
     const params = new URLSearchParams(search);
+    params.delete("topic");
     for (const [name, field] of Object.entries(fields)) {
       const value = field.value.trim();
       // "newest" is the default order, so it stays out of the address.
@@ -272,12 +295,13 @@ export function createPublicJobFeed({
   function applyFilters() {
     if (!listings) return;
     visibleCards = CARDS_PER_PAGE;
+    showLanguages();
     writeSearch();
     renderJobs();
   }
 
   function clearFilters() {
-    for (const field of [queryFilter, typeFilter, locationFilter, topicFilter, sourceFilter]) field.value = "";
+    for (const field of [queryFilter, typeFilter, locationFilter, languageFilter, sourceFilter]) field.value = "";
     olderFilter.checked = false;
     applyFilters();
   }
@@ -287,7 +311,7 @@ export function createPublicJobFeed({
     visibleCards += CARDS_PER_PAGE;
     renderJobs();
     // The button may now be hidden, so move keyboard focus to the new cards.
-    [...jobsElement.children][firstNewCard]?.children[1].focus();
+    [...jobsElement.children][firstNewCard]?.children[2].focus();
   }
 
   function populate(select, allText, values) {
@@ -356,9 +380,13 @@ export function createPublicJobFeed({
     const firstLoad = !listings;
     listings = withoutCopies(rows.filter(isListed), now()).map(prepare);
     if (firstLoad) {
-      populate(topicFilter, "All topics", listings.flatMap(({ tags }) => tags));
+      const params = new URLSearchParams(search);
+      const topic = params.get("topic");
+      showLanguages(params.get("language") || OLD_TOPICS[topic] || topic || "");
       populate(sourceFilter, "All sources", listings.map(({ source }) => source));
-      readSearch(["topic", "source"]);
+      readSearch(["source"]);
+    } else {
+      showLanguages();
     }
     writeSearch();
     renderJobs();

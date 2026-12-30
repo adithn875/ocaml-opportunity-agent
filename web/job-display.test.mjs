@@ -68,6 +68,8 @@ test("office codes are expanded and other places are kept", () => {
 test("labels use readable names and the real link destination", () => {
   assert.equal(companyLabel({ company: null, source: "OCaml Discuss Jobs" }), "Posted on OCaml Discuss");
   assert.equal(companyLabel({ company: "LexiFi", source: "OCaml.org jobs" }), "LexiFi");
+  assert.equal(companyLabel({ company: "Distru (https://www.distru.com)" }), "Distru");
+  assert.equal(companyLabel({ company: "Zoo -- https://zoo.dev/ -- Los Angeles" }), "Zoo");
   assert.equal(linkLabel({ company: "Jane Street" }, "https://www.janestreet.com/1"), "View at Jane Street");
   assert.equal(linkLabel({ company: null }, "https://discuss.ocaml.org/t/1"), "View on OCaml Discuss");
   assert.equal(linkLabel({ company: "Seeing Systems" }, "https://news.ycombinator.com/item?id=1"), "View on Hacker News");
@@ -78,6 +80,8 @@ test("Hacker News titles show only the role", () => {
   const title = (value, company = "Seeing Systems", source = "HN Who's Hiring") => displayTitle({ title: value, company, source });
   const real = "Seeing Systems | Software Engineering Intern (OCaml) | London, UK | ONSITE | £2,500-£3,000/month";
   assert.equal(title(real), "Software Engineering Intern");
+  assert.equal(title("Seeing Systems | REMOTE (UK) | Staff Engineer, Product Engineer | Full-time"), "Staff Engineer, Product Engineer");
+  assert.equal(title("Seeing Systems | seeing.example | London, UK"), "Seeing Systems | seeing.example | London, UK");
   assert.equal(title("We hire OCaml engineers"), "We hire OCaml engineers");
   assert.equal(title(real, "Another Company"), real);
   assert.equal(title(real, null), real);

@@ -17,8 +17,8 @@
       <h1>How listings are found, chosen and removed</h1>
       <p>
         OCaml Jobs is a free, independent list run by one person, Adith N K. No
-        employer pays to appear here. It is not an official OCaml site; the
-        community's own board is at
+        employer pays to appear here. It is not an official site of any language
+        or its community. OCaml has its own board at
         <a href="https://ocaml.org/jobs" target="_blank" rel="noreferrer">ocaml.org/jobs</a>.
       </p>
 
@@ -26,18 +26,26 @@
       <p>A program reads these public sources once a day:</p>
       <ul>
         <li><strong>Community:</strong> OCaml.org, OCaml Discuss, Hacker News “Who is hiring?” and the TYPES/announce mailing list.</li>
-        <li><strong>Employers and labs:</strong> Jane Street, OCamlPro, Inria, TrustInSoft, CEA / Frama-C, FP Launchpad, Harmonic, Axiom Math, Semgrep, Trilitech, Tweag, Ahrefs, Kronus and Obsidian Systems.</li>
-        <li><strong>FVjobs:</strong> roles that mention OCaml or Rocq (Coq) from <a href="https://jobs.typetheoryforall.com/" target="_blank" rel="noreferrer">FVjobs</a>, a community board for formal verification. Its volunteers write the short descriptions and share the data freely.</li>
+        <li><strong>Employers and labs:</strong> Jane Street, OCamlPro, Inria, TrustInSoft, CEA / Frama-C, FP Launchpad, Harmonic, Axiom Math, Semgrep, Trilitech, Tweag, Ahrefs, Kronus, Obsidian Systems, Mercury, Supabase, Artificial, Nubank, MatX, Kpler, Tubi, Metabase, PagerDuty, Ledger, Latacora, Griffin, Co–Star, SmartRent, Mux and Duffel.</li>
+        <li><strong>FVjobs:</strong> roles that use Lean, Rocq, OCaml, Haskell or another functional language from <a href="https://jobs.typetheoryforall.com/" target="_blank" rel="noreferrer">FVjobs</a>, a community board for formal verification. Its volunteers write the short descriptions and share the data freely.</li>
         <li><strong>Visitors:</strong> <a href="suggest.html">suggested jobs</a>, each approved by hand.</li>
       </ul>
 
-      <h2>How relevance is decided</h2>
+      <h2>Which jobs are listed</h2>
       <p>
-        Simple rules first look for OCaml, compilers, programming languages and
-        formal methods. An AI model then reads the listing and scores how
-        relevant the work is, from 0 to 100. Jobs scoring below 35 are hidden.
-        Events with OCaml in the title and approved suggestions are always kept.
-        The model makes mistakes, so read the original listing before you apply.
+        A job is listed when the person will use a functional language in the
+        work: OCaml, Haskell, Rust, Scala, Elixir, Erlang, F#, Lean or Rocq
+        (Coq). Agda, Idris, PureScript, Clojure and work described as functional
+        programming are under “Other functional”. Rust counts only when it is a
+        main language of the job.
+      </p>
+      <p>
+        Simple rules first look for these languages. An AI model then reads the
+        listing and scores, from 0 to 100, how much the person will write one of
+        them. Jobs scoring below 35 are hidden. Events with one of these
+        languages in the title and approved suggestions are always kept. The
+        rules and the model make mistakes, so read the original listing before
+        you apply.
       </p>
 
       <h2>When a listing stops being current</h2>

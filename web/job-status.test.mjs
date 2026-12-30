@@ -37,12 +37,12 @@ test("other sources are current for 7 days after they were last seen", () => {
 
 test("agent-search rows are never listed", () => {
   assert.equal(isListed({ source: "agent-search:hn" }), false);
-  assert.equal(isListed({ source: "Jane Street" }), true);
-  assert.equal(isListed({ source: null }), true);
+  assert.equal(isListed({ source: "Jane Street", tags: ["OCaml"] }), true);
+  assert.equal(isListed({ source: null, tags: ["OCaml"] }), true);
 });
 
 test("clearly off-topic roles are not listed, unless there was nothing to judge", () => {
-  const role = (llm_score, description = "Trade options.") => isListed({ source: "Jane Street", llm_score, description });
+  const role = (llm_score, description = "Trade options.") => isListed({ source: "Jane Street", tags: ["Rust"], llm_score, description });
   assert.equal(role(34), false);
   assert.equal(role(0), false);
   assert.equal(role(35), true);
@@ -50,6 +50,12 @@ test("clearly off-topic roles are not listed, unless there was nothing to judge"
   assert.equal(role(null), true);
   assert.equal(role(0, null), true);
   assert.equal(role(0, "  "), true);
+});
+
+test("a role without a functional language is not listed, whatever its score", () => {
+  for (const tags of [["Compilers", "Formal methods"], [], null, undefined]) {
+    assert.equal(isListed({ source: "Inria", tags, llm_score: 90, description: "Text" }), false);
+  }
 });
 
 test("a closed job is never current, and its page is not called online", () => {
@@ -77,7 +83,7 @@ test("an approved suggestion is listed whatever its score", () => {
 });
 
 const EVENT = {
-  title: "FUN OCaml 2027", source: "FP Launchpad", employment_type: "event", description: "Talks.",
+  title: "FUN OCaml 2027", source: "FP Launchpad", tags: ["OCaml"], employment_type: "event", description: "Talks.",
   posted_date: "2027-01-25", deadline: "2027-01-26",
   first_seen: "2026-12-29T01:00:00+00:00", last_seen_at: "2027-01-26T20:00:00+00:00",
 };
@@ -111,7 +117,8 @@ test("an event shows its own dates and is sorted by when it was found", () => {
   assert.equal(listingDate(EVENT).toISOString(), "2026-12-29T01:00:00.000Z");
 });
 
-test("a low relevance score does not hide an OCaml event", () => {
+test("a low relevance score does not hide an event about a language", () => {
+  assert.equal(isListed({ ...EVENT, llm_score: 10, title: "Haskell Symposium", tags: ["Haskell"] }), true);
   assert.equal(isListed({ ...EVENT, llm_score: 10 }), true);
   assert.equal(isListed({ ...EVENT, llm_score: 10, title: "Hackathon" }), false);
   assert.equal(isListed({ ...EVENT, llm_score: 10, employment_type: null }), false);

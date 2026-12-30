@@ -1,4 +1,5 @@
 import { fold } from "./job-display.js";
+import { findLanguage, jobLanguages } from "./languages.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -15,6 +16,8 @@ const FEED_MAX_AGE_DAYS = {
   "OCaml.org jobs": 180,
   "TYPES/announce": 60,
   Suggested: 60,
+  "Elixir Forum": 90,
+  "Haskell Discourse": 90,
 };
 const isFeedSource = (source) => Object.hasOwn(FEED_MAX_AGE_DAYS, source || "");
 
@@ -54,17 +57,22 @@ function formatDays({ start, end }) {
   return `${first} – ${last}`;
 }
 
-// The model scores jobs, so its score does not decide on an OCaml event.
-function isOcamlEvent(job) {
-  return job.employment_type === "event" && /\bocaml\b/i.test(job.title || "");
+// The model scores jobs, so its score does not decide on an event about a language.
+function isLanguageEvent(job) {
+  return job.employment_type === "event"
+    && jobLanguages(job).some((language) => findLanguage(job.title, language));
 }
 
 // Without a description, a low score only means there was nothing to judge.
-function isOffTopic(job) {
-  return job.source !== "Suggested" // The site owner has already approved it.
-    && !isOcamlEvent(job)
-    && typeof job.llm_score === "number" && job.llm_score < MIN_RELEVANCE
+function hasLowScore(job) {
+  return typeof job.llm_score === "number" && job.llm_score < MIN_RELEVANCE
     && Boolean((job.description || "").trim());
+}
+
+function isOffTopic(job) {
+  // The site owner has already approved suggestions.
+  if (job.source === "Suggested" || isLanguageEvent(job)) return false;
+  return !jobLanguages(job).length || hasLowScore(job);
 }
 
 export function isListed(job) {

@@ -10,7 +10,7 @@ const page = await readFile(new URL("./index.html", import.meta.url), "utf8");
 function job(id, changes = {}) {
   return {
     id, source: "Jane Street", company: "Jane Street", title: `Job ${id}`, location: "NYC", llm_score: 80,
-    final_score: 80, description: "OCaml", source_url: `https://example.test/${id}?a=1&b=2`,
+    final_score: 80, description: "OCaml", tags: ["OCaml"], source_url: `https://example.test/${id}?a=1&b=2`,
     first_seen: "2026-12-01T00:00:00+00:00", last_seen_at: "2026-12-29T07:00:00+00:00", ...changes,
   };
 }
@@ -23,8 +23,10 @@ test("only current roles are published, one per card", () => {
     job(4, { llm_score: 10 }),
     job(5, { deadline: "2026-12-20" }),
     job(6, { source_url: "javascript:alert(1)" }),
+    job(7, { tags: ["Compilers"] }),
   ], NOW);
   assert.equal(roles.length, 1);
+  assert.deepEqual(roles[0].languages, ["OCaml"]);
   assert.equal(roles[0].facts, "New York; London · Job");
   assert.equal(roles[0].found, Date.parse("2026-11-01T00:00:00Z"));
 });
@@ -49,6 +51,7 @@ test("the page keeps everything around its job list", () => {
 test("the feed lists the newest found role first", () => {
   const xml = feed(currentRoles([job(1), job(2, { first_seen: "2026-12-20T00:00:00+00:00" })], NOW), NOW);
   assert.deepEqual(xml.match(/<title>Job \d/g), ["<title>Job 2", "<title>Job 1"]);
+  assert.match(xml, /<description>OCaml · New York · Job/);
   assert.match(xml, /<guid isPermaLink="false">jane street\|job 2<\/guid>/);
   assert.match(xml, /<pubDate>Sun, 20 Dec 2026 00:00:00 GMT<\/pubDate>/);
 });

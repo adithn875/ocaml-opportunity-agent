@@ -1,3 +1,5 @@
+import { findLanguage } from "./languages.js";
+
 export const SUMMARY_LENGTH = 200;
 
 const SOURCE_NAMES = {
@@ -11,6 +13,8 @@ const BOARD_HOSTS = {
   "discuss.ocaml.org": "OCaml Discuss",
   "news.ycombinator.com": "Hacker News",
   "lists.seas.upenn.edu": "TYPES/announce",
+  "forum.elixirforum.com": "Elixir Forum",
+  "discourse.haskell.org": "Haskell Discourse",
 };
 
 const LOCATION_CODES = {
@@ -34,12 +38,16 @@ export function sourceName(source) {
   return SOURCE_NAMES[source] || source || "";
 }
 
-/** Hacker News titles are a whole first line: "Company | Role | Place | …". */
+const ROLE_WORDS = /\b(?:engineers?|engineering|developers?|programmers?|scientists?|architects?|research(?:er)?|intern(?:ship)?s?|designers?|managers?|lead|founding|roles|positions?)\b/i;
+
+/** Hacker News titles are a whole first line: "Company | Role | Place | …", in any order. */
 export function displayTitle(job) {
   const title = collapseWhitespace(job.title);
   if (job.source !== "HN Who's Hiring") return title;
-  const [company, role] = title.split("|");
-  if (!role?.trim() || fold(company) !== fold(job.company)) return title;
+  const [company, ...parts] = title.split("|");
+  if (fold(company) !== fold(job.company)) return title;
+  const role = parts.find((part) => ROLE_WORDS.test(part));
+  if (!role) return title;
   return role.replace(/\(OCaml\)\s*$/i, "").trim() || title;
 }
 
@@ -52,7 +60,9 @@ export function descriptionBody(job) {
 }
 
 export function companyLabel(job) {
-  return collapseWhitespace(job.company) || `Posted on ${sourceName(job.source)}`;
+  // Some Hacker News posts add the company's address to its name.
+  const company = collapseWhitespace(job.company).replace(/\s*\(?https?:\/\/\S+\)?.*$/, "").replace(/\s+-+$/, "");
+  return company || `Posted on ${sourceName(job.source)}`;
 }
 
 export function expandLocation(location) {
@@ -86,12 +96,11 @@ export function summarize(text) {
   return `${cut.slice(0, lastSpace > 0 ? lastSpace : SUMMARY_LENGTH - 1)}…`;
 }
 
-/** The first sentence that mentions OCaml, cut around that word when it is long. */
-export function ocamlSentence(text) {
-  const word = /\b(ocaml|hardcaml)\b/i;
-  const sentence = (text.match(/[^.!?]+[.!?]*/g) || []).find((part) => word.test(part))?.trim();
+/** The first sentence that mentions a language, cut around that word when it is long. */
+export function languageSentence(text, language) {
+  const sentence = (text.match(/[^.!?]+[.!?]*/g) || []).find((part) => findLanguage(part, language))?.trim();
   if (!sentence || sentence.length <= SUMMARY_LENGTH) return sentence || "";
-  const start = Math.max(0, sentence.search(word) - SUMMARY_LENGTH / 2);
+  const start = Math.max(0, findLanguage(sentence, language).index - SUMMARY_LENGTH / 2);
   const from = start ? sentence.indexOf(" ", start) + 1 : 0;
   return (from ? "…" : "") + summarize(sentence.slice(from));
 }

@@ -91,7 +91,7 @@ function createHarness({ rows = [], responses, search = "", jobsElement = new El
     message: new Element(), jobsElement, moreButton: new Element("button"),
     queryFilter: new Element("input"), locationFilter: new Element("input"),
     typeFilter: select("", "Job", "Internship", "Research", "Event"),
-    topicFilter: select(""), sourceFilter: select(""),
+    languageFilter: select(""), sourceFilter: select(""),
     olderFilter: Object.assign(new Element("input"), { checked: false }),
     sortFilter: Object.assign(select("newest", "relevant"), { value: "newest" }),
   };
@@ -125,7 +125,7 @@ function createHarness({ rows = [], responses, search = "", jobsElement = new El
   const cards = () => elements.jobsElement.children.filter((child) => child.tag === "article");
   return {
     calls, cards, elements, errors, feed, searches,
-    titles: () => cards().map((card) => card.children[1].textContent),
+    titles: () => cards().map((card) => card.children[2].textContent),
     button: (text) => elements.jobsElement.all("button").find((item) => item.textContent.startsWith(text)),
     set(field, value) {
       if (field === "olderFilter") elements[field].checked = value;
@@ -152,7 +152,7 @@ test("every scored job is requested and cards appear 20 at a time", async () => 
 
   feed.showMore();
   assert.equal(cards().length, 40);
-  assert.equal(Element.focused, cards()[20].children[1]);
+  assert.equal(Element.focused, cards()[20].children[2]);
   feed.showMore();
   assert.equal(cards().length, 45);
   assert.equal(elements.moreButton.hidden, true);
@@ -213,17 +213,17 @@ test("a card shows its facts once, in order", async () => {
   const harness = createHarness({
     rows: [job(1, {
       title: "Software Engineer\n      Internship", company: null, source: "HN Who's Hiring", location: "LDN",
-      description: null, tags: ["A", "B", "C", "D", "E"], posted_date: "2026-12-02T06:44:35Z",
+      description: null, tags: ["OCaml", "Compilers", "Rust", "Haskell", "Lean", "Rocq"], posted_date: "2026-12-02T06:44:35Z",
       source_url: "https://news.ycombinator.com/item?id=1",
     })],
   });
   await harness.feed.loadJobs();
   assert.deepEqual(harness.cards()[0].children.map((child) => child.textContent), [
+    "OCamlRustHaskellLeanRocq",
     "Posted on Hacker News",
     "Software Engineer Internship",
     "London · Internship",
     "No description provided. See the original listing.",
-    "ABCD",
     "Posted 2 Dec 2026 · Still listed on 27 Dec 2026",
     "View on Hacker News (opens in a new tab)",
     "Something wrong? Email us about Software Engineer Internship",
@@ -241,7 +241,7 @@ test("offices of one role share a card that keeps every link", async () => {
   await harness.feed.loadJobs();
   assert.equal(harness.cards().length, 1);
   const [card] = harness.cards();
-  assert.equal(card.children[2].textContent, "New York; London · Job");
+  assert.equal(card.children[3].textContent, "New York; London · Job");
   assert.deepEqual(card.jobLinks().map(({ href }) => href), [1, 2, 3].map((id) => `https://example.test/jobs/${id}`));
   assert.deepEqual(card.jobLinks().map((link) => link.children[1].textContent), ["New York", "London", "New York (2)"]);
 
@@ -270,8 +270,8 @@ test("the same role on Hacker News and OCaml.org is one card with both links", a
   await harness.feed.loadJobs();
   assert.deepEqual(harness.titles(), ["Software Engineering Intern"]);
   const [card] = harness.cards();
-  assert.equal(card.children[2].textContent, "London, United Kingdom · Internship");
-  assert.equal(card.children[3].textContent, "We build autonomous drones.");
+  assert.equal(card.children[3].textContent, "London, United Kingdom · Internship");
+  assert.equal(card.children[4].textContent, "We build autonomous drones.");
   assert.deepEqual(card.jobLinks().map(({ href }) => href), [
     "https://news.ycombinator.com/item?id=50725947", "https://example.test/jobs/2",
   ]);
@@ -294,18 +294,18 @@ test("newest and most relevant orders", async () => {
   assert.deepEqual(harness.titles(), ["Job 2", "Job 4", "Job 3", "Job 1"]);
 });
 
-test("job type, topic, source and location filters", async () => {
+test("job type, language, source and location filters", async () => {
   const harness = createHarness({
     rows: [
       job(1, { title: "Compiler Internship", location: "NYC" }),
-      job(2, { title: "Remote Engineer", source: "HN Who's Hiring", tags: ["SMT"] }),
+      job(2, { title: "Remote Engineer", source: "HN Who's Hiring", tags: ["Haskell"] }),
       job(3, { description: "Some remote meetings", location: "Orléans, France" }),
     ],
   });
   await harness.feed.loadJobs();
   for (const [field, value, expected] of [
     ["typeFilter", "Internship", "Compiler Internship"],
-    ["topicFilter", "SMT", "Remote Engineer"],
+    ["languageFilter", "Haskell", "Remote Engineer"],
     ["sourceFilter", "Hacker News", "Remote Engineer"],
     ["locationFilter", "remote", "Remote Engineer"],
     ["locationFilter", "new york", "Compiler Internship"],
@@ -321,7 +321,7 @@ test("job type, topic, source and location filters", async () => {
 
 test("filters are kept in, and restored from, the page address", async () => {
   const rows = [job(1, { title: "Compiler Internship" }), job(2)];
-  const search = "utm=x&q=compiler&type=Internship&topic=OCaml&source=Jane+Street&sort=relevant&older=1";
+  const search = "utm=x&q=compiler&type=Internship&language=OCaml&source=Jane+Street&sort=relevant&older=1";
   const harness = createHarness({ rows, search });
   await harness.feed.loadJobs();
   assert.deepEqual(harness.titles(), ["Compiler Internship"]);
@@ -336,6 +336,50 @@ test("filters are kept in, and restored from, the page address", async () => {
   const unknown = createHarness({ rows, search: "source=agent-search%3Ahn&type=Nope" });
   await unknown.feed.loadJobs();
   assert.equal(unknown.cards().length, 2);
+});
+
+test("the language filter counts cards, in a fixed order, and leaves out empty languages", async () => {
+  const rows = [
+    job(1, { tags: ["Haskell"] }),
+    job(2, { tags: ["OCaml", "Haskell"], title: "Same role" }),
+    job(3, { tags: ["OCaml", "Haskell"], title: "Same role", location: "LDN" }),
+    job(4, { tags: ["F#"], last_seen_at: null }),
+  ];
+  const harness = createHarness({ rows });
+  await harness.feed.loadJobs();
+  const options = () => harness.elements.languageFilter.children.map(({ text }) => text);
+  assert.deepEqual(options(), ["All languages", "OCaml (1)", "Haskell (2)"]);
+  for (const [language, cards] of [["OCaml", 1], ["Haskell", 2]]) {
+    harness.set("languageFilter", language);
+    assert.equal(harness.cards().length, cards);
+    assert.doesNotMatch(harness.elements.jobsElement.textContent, /May be closed/);
+  }
+  harness.set("olderFilter", true);
+  assert.deepEqual(options(), ["All languages", "OCaml (1)", "Haskell (2)", "F# (1)"]);
+  assert.equal(harness.elements.languageFilter.value, "Haskell");
+});
+
+test("language links can be shared, and old topic links still work", async () => {
+  const rows = [
+    job(1, { tags: ["OCaml"] }), job(2, { tags: ["F#"] }), job(3, { tags: ["Rocq"] }),
+    job(4, { tags: ["Scala"], last_seen_at: null }),
+  ];
+  for (const [search, titles, address] of [
+    ["language=OCaml", ["Job 1"], "language=OCaml"],
+    ["language=F%23", ["Job 2"], "language=F%23"],
+    ["language=Cobol", ["Job 1", "Job 2", "Job 3"], ""],
+    ["topic=OCaml", ["Job 1"], "language=OCaml"],
+    ["topic=Rocq+%2F+Coq", ["Job 3"], "language=Rocq"],
+    ["topic=Compilers", ["Job 1", "Job 2", "Job 3"], ""],
+    // A language with only older roles stays selected, and the page offers them.
+    ["language=Scala", [], "language=Scala"],
+  ]) {
+    const harness = createHarness({ rows, search });
+    await harness.feed.loadJobs();
+    assert.deepEqual(harness.titles(), titles, search);
+    assert.equal(harness.searches.at(-1), address, search);
+    if (!titles.length) assert.ok(harness.button("Include older listings (1)"));
+  }
 });
 
 test("no matches offers to clear filters or include older listings", async () => {
@@ -393,21 +437,25 @@ test("public job links reject unsafe database URLs but preserve HTTP(S) links", 
   assert.equal(externalHttpUrl("data:text/html,unsafe"), null);
 });
 
-test("a card says how the role uses OCaml, unless that is already visible", async () => {
+test("a card says how the role uses its language, unless that is already visible", async () => {
   const intro = "We run Windows machines. ".repeat(10);
   const harness = createHarness({
     rows: [
       job(1, { title: "Windows Engineer", description: `${intro}You will learn how we use OCaml daily.` }),
       job(2, { title: "Compiler Engineer", description: "You write OCaml daily." }),
       job(3, { title: "Proof Engineer", description: "You write Lean at OCamlPro." }),
+      job(4, { title: "Backend Engineer", tags: ["Haskell", "OCaml"], description: `${intro}Our services are in Haskell. OCaml helps.` }),
+      job(5, { title: "Web Engineer", tags: ["Other functional"], description: `${intro}We teach you Clojure.` }),
     ],
   });
   await harness.feed.loadJobs();
-  const mention = (title) => harness.cards().find((card) => card.children[1].textContent === title)
+  const mention = (title) => harness.cards().find((card) => card.children[2].textContent === title)
     .all("p").find(({ className }) => className === "job-mention")?.textContent;
   assert.equal(mention("Windows Engineer"), "What it says about OCaml: “You will learn how we use OCaml daily.”");
   assert.equal(mention("Compiler Engineer"), undefined);
   assert.equal(mention("Proof Engineer"), undefined);
+  assert.equal(mention("Backend Engineer"), "What it says about Haskell: “Our services are in Haskell.”");
+  assert.equal(mention("Web Engineer"), "What it says about Clojure: “We teach you Clojure.”");
 });
 
 test("the report link opens an email that names the listing", async () => {

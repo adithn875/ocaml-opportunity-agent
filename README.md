@@ -2,13 +2,15 @@
 
 [![Tests](https://github.com/adithn875/ocaml-opportunity-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/adithn875/ocaml-opportunity-agent/actions/workflows/tests.yml)
 
-A free job board for OCaml, compilers, programming languages and formal methods.
+A free, independent job board for functional programming: OCaml, Haskell, Rust,
+Scala, Elixir, Erlang, F#, Lean, Rocq and other functional languages.
 
 **Website:** https://ocaml-agent.pages.dev/
 
-Roles in this field are few and scattered across company pages, forums and
-mailing lists. This project collects them once a day, removes the ones that are
-not relevant, and publishes the rest. Every listing links to its original source.
+These roles are few and scattered across company pages, forums and mailing
+lists. This project collects them once a day, keeps the ones where the person
+will use a functional language, and publishes them. Every listing links to its
+original source.
 
 It runs entirely on free services: GitHub Actions, Cloudflare Pages, Supabase,
 Groq and Telegram.
@@ -32,10 +34,12 @@ flowchart LR
 A GitHub Actions workflow does this every day:
 
 1. **Collect** roles from each source, and add approved suggestions.
-2. **Filter** them with the OCaml scorer. It looks for words such as "OCaml",
-   "compiler" and "type system" in the title and description.
+2. **Filter** them with the OCaml scorer. It finds the functional languages that
+   the work uses, and ignores look-alikes such as "lean team". Its list, in
+   `ocaml-scoring/ocaml_scoring/lib/detect.ml`, is the only one: the tags, alerts
+   and website follow it.
 3. **Score** the remaining roles from 0 to 100 with a language model, once for
-   technical relevance and once for practicality.
+   how much the person will write a functional language, and once for practicality.
 4. **Rank** them: `final = 0.7 × relevance + 0.3 × practicality`.
 5. **Check** whether older job pages still exist, and mark closed roles.
 6. **Publish** the list to Supabase and the website, and send Telegram messages.
@@ -52,23 +56,31 @@ repository between runs.
 | Source | How it is read |
 |---|---|
 | [OCaml.org jobs](https://ocaml.org/jobs) | Data file in the OCaml.org repository |
-| [OCaml Discuss](https://discuss.ocaml.org/) jobs | Forum feed |
+| [OCaml Discuss](https://discuss.ocaml.org/) jobs | Public JSON pages of the forum |
 | [TYPES/announce](https://lists.seas.upenn.edu/pipermail/types-announce/) | Public mailing-list archive, job posts only |
-| Hacker News "Who is hiring?" | Public search API, posts that mention OCaml |
+| Hacker News "Who is hiring?" | Public search API, posts that use one of the languages |
 | Jane Street | The company's public job data, language-related roles only |
-| Harmonic, Axiom Math, Semgrep, Trilitech, Tweag, Ahrefs, Kronus, Obsidian Systems | Official Ashby and Greenhouse job feeds |
+| Harmonic, Axiom Math, Semgrep, Trilitech, Tweag, Ahrefs, Kronus, Obsidian Systems, Mercury, Supabase, Artificial, Nubank, MatX, Kpler, Tubi, Metabase, PagerDuty, Ledger, Latacora, Griffin, Co–Star, SmartRent, Mux, Duffel | Official Ashby, Greenhouse and Lever job feeds |
 | OCamlPro, TrustInSoft, Frama-C, Inria, FP Launchpad | Their public job pages |
-| [FVjobs](https://jobs.typetheoryforall.com/) | Public-domain (CC0) data file, roles that mention OCaml or Rocq/Coq |
+| [FVjobs](https://jobs.typetheoryforall.com/) | Public-domain (CC0) data file, roles that use a functional language; Rust alone does not count |
 | Visitors | The [Suggest a job](https://ocaml-agent.pages.dev/suggest) form, after approval |
 
-To follow another employer that uses Ashby or Greenhouse, add one line to
+To follow another employer that uses Ashby, Greenhouse or Lever, add one line to
 `BOARDS` in `src/ocaml_agent/employer_boards_collector.py`.
+
+`src/ocaml_agent/forum_collector.py` can also read the Elixir Forum and the
+Haskell Discourse, but both are switched off: their terms do not allow it without
+permission.
+
+The roles a new source already has are not announced in alerts. If you make a
+collector read more kinds of roles, give it a new name in `collect.py`, so that
+its first run counts as a new source.
 
 ## Project layout
 
 ```text
 src/ocaml_agent/       Collectors, scoring, ranking, sync and notifications (Python)
-ocaml-scoring/         Keyword scorer, filter and final ranking (OCaml)
+ocaml-scoring/         Language rules, filter and final ranking (OCaml)
 web/                   The website (plain HTML, CSS and JavaScript)
 supabase/migrations/   Database changes, applied in number order
 .github/workflows/     Daily run, tests and website deployment

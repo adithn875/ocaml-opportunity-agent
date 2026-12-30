@@ -2,6 +2,7 @@
 import { externalHttpUrl } from "../web/external-url.js";
 import { companyLabel, displayTitle, expandLocation, groupKey, jobType } from "../web/job-display.js";
 import { dateLabel, isCurrent, isListed, listingDate, parseDate, withoutCopies } from "../web/job-status.js";
+import { jobLanguages } from "../web/languages.js";
 
 const SITE = "https://ocaml-agent.pages.dev/";
 const EMPTY_LIST = '<section id="jobs" aria-label="Job listings" tabindex="-1"></section>';
@@ -29,6 +30,7 @@ export function currentRoles(jobs, now) {
     const places = [...new Set(group.map(({ location }) => expandLocation(location)).filter(Boolean))];
     return {
       key,
+      languages: [...new Set(group.flatMap(jobLanguages))],
       title: displayTitle(first),
       company: companyLabel(first),
       facts: [places.join("; "), jobType(first)].filter(Boolean).join(" · "),
@@ -44,6 +46,7 @@ export function addRoles(page, roles) {
   if (!page.includes(EMPTY_LIST)) throw new Error("index.html has no empty job list");
   const cards = roles.map((role) => `
         <article class="job-card">
+          <div class="job-tags">${role.languages.map((language) => `<span>${escape(language)}</span>`).join(" ")}</div>
           <p class="job-company">${escape(role.company)}</p>
           <h2><a href="${escape(role.url)}" rel="noreferrer">${escape(role.title)}</a></h2>
           <p class="job-meta">${escape(role.facts)}</p>
@@ -61,7 +64,7 @@ export function feed(roles, now) {
       <link>${escape(role.url)}</link>
       <guid isPermaLink="false">${escape(role.key)}</guid>
       <pubDate>${new Date(role.found).toUTCString()}</pubDate>
-      <description>${escape([role.facts, role.dates].filter(Boolean).join(" · "))}</description>
+      <description>${escape([role.languages.join(", "), role.facts, role.dates].filter(Boolean).join(" · "))}</description>
     </item>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -69,7 +72,7 @@ export function feed(roles, now) {
     <title>OCaml Jobs</title>
     <link>${SITE}</link>
     <atom:link href="${SITE}feed.xml" rel="self" type="application/rss+xml" />
-    <description>New jobs, internships and research positions in OCaml and programming languages.</description>
+    <description>New jobs, internships and research positions that use a functional programming language.</description>
     <language>en</language>
     <lastBuildDate>${new Date(now).toUTCString()}</lastBuildDate>${items.join("")}
   </channel>
