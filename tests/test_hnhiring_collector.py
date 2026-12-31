@@ -119,6 +119,21 @@ class HackerNewsCollectorTests(unittest.TestCase):
         self.assertGreater(after.pop("last_seen"), before.pop("last_seen"))
         self.assertEqual(after, before)
 
+    def test_a_slow_search_is_tried_again_but_not_forever(self):
+        answer = Mock(json=Mock(return_value={"hits": ["post"]}))
+        with (
+            patch.object(hnhiring_collector.time, "sleep"),
+            patch.object(hnhiring_collector.requests, "get") as get,
+        ):
+            get.side_effect = [requests.ReadTimeout(), answer]
+            self.assertEqual(hnhiring_collector.fetch_hits("https://example.test"), ["post"])
+
+            get.reset_mock()
+            get.side_effect = requests.ReadTimeout()
+            with self.assertRaises(requests.ReadTimeout):
+                hnhiring_collector.fetch_hits("https://example.test")
+            self.assertEqual(get.call_count, hnhiring_collector.ATTEMPTS)
+
     def test_failures_raise(self):
         failed = Mock(raise_for_status=Mock(side_effect=requests.HTTPError("503")))
         with self.assertRaises(requests.HTTPError):

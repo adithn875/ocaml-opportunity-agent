@@ -5,6 +5,7 @@ Uses the public Algolia API for Hacker News. Older threads are never read.
 
 import re
 import sqlite3
+import time
 from html import unescape
 from pathlib import Path
 
@@ -16,6 +17,8 @@ THREADS_URL = "https://hn.algolia.com/api/v1/search_by_date"
 COMMENTS_URL = "https://hn.algolia.com/api/v1/search"
 THREAD_TITLE = "Ask HN: Who is hiring?"
 MAX_TITLE_LENGTH = 150
+ATTEMPTS = 3
+RETRY_DELAY_SECONDS = 5
 SEARCHES = (
     "ocaml", "haskell", "rust", "scala", "elixir", "erlang", "F#", "lean", "rocq", "coq",
     "agda", "idris", "purescript", "clojure", "functional programming",
@@ -26,7 +29,15 @@ DB_PATH = Path("data/agent.db")
 
 def fetch_hits(url, **params):
     """Return the search results for one Algolia query."""
-    response = requests.get(url, params=params, timeout=30)
+    # One slow answer among the many searches must not lose the whole source.
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            response = requests.get(url, params=params, timeout=30)
+            break
+        except (requests.Timeout, requests.ConnectionError):
+            if attempt == ATTEMPTS:
+                raise
+            time.sleep(RETRY_DELAY_SECONDS)
     response.raise_for_status()
     return response.json()["hits"]
 
