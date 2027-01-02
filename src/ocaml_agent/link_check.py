@@ -36,13 +36,16 @@ REMOVED_PHRASES = (
 
 
 def select_jobs(connection):
-    """Return (id, url) of scored jobs that no collector has just confirmed."""
+    """Return (id, url) of scored jobs that no collector has just confirmed.
+
+    FVjobs keeps an entry until somebody reports it, so being listed there proves nothing.
+    """
     rows = connection.execute(
         """
         SELECT id, canonical_url FROM seen_items
         WHERE final_score IS NOT NULL
           AND source NOT LIKE 'agent-search:%'
-          AND (source IN ('OCaml Discuss Jobs', 'OCaml.org jobs')
+          AND (source IN ('OCaml Discuss Jobs', 'OCaml.org jobs', 'FVjobs')
                OR last_seen < datetime('now', '-2 days'))
         ORDER BY id
         """

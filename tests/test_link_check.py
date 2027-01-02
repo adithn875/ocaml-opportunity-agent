@@ -87,11 +87,12 @@ class DatabaseTests(unittest.TestCase):
     def test_only_unconfirmed_scored_jobs_are_selected(self):
         feed = self.add()
         dropped = self.add("https://example.com/2", "Inria", age_days=5)
+        board = self.add("https://example.com/7", "FVjobs")
         self.add("https://example.com/3", "Inria")
         self.add("https://example.com/4", final_score=None)
         self.add("https://example.com/5", "agent-search:web", age_days=5)
         self.add("https://discuss.ocaml.org/t/6", "OCaml Discuss Jobs")
-        self.assertEqual([job_id for job_id, _ in link_check.select_jobs(self.connection)], [feed, dropped])
+        self.assertEqual([job_id for job_id, _ in link_check.select_jobs(self.connection)], [feed, dropped, board])
 
     def test_a_job_closes_only_after_two_failures_a_day_apart(self):
         job_id = self.add()
