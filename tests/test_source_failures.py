@@ -15,6 +15,7 @@ from ocaml_agent import (
     jane_street_collector,
     ocamlpro_collector,
     trustinsoft_collector,
+    vates_collector,
 )
 
 
@@ -100,6 +101,36 @@ class DetailPageTests(unittest.TestCase):
                 self.assertEqual(
                     self.collect(module, function, Page(listing), other, other), []
                 )
+
+
+class VatesFailureTests(unittest.TestCase):
+    LISTING = Page('<a href="/en/careers/1/">A</a><a href="/en/careers/2/">B</a>')
+
+    def collect(self, *responses):
+        with patch.object(vates_collector, "Fetcher") as fetcher:
+            fetcher.get.side_effect = responses
+            return vates_collector.collect_opportunities()
+
+    def test_failed_listing_raises(self):
+        with self.assertRaisesRegex(RuntimeError, "HTTP 503"):
+            self.collect(Page(status=503))
+        with self.assertRaises(CurlError):
+            self.collect(CurlError("connection reset"))
+
+    def test_listing_without_job_links_raises(self):
+        menu_only = Page('<a href="/en/careers/">Careers</a>')
+        with self.assertRaisesRegex(RuntimeError, "no job links"):
+            self.collect(menu_only)
+
+    def test_failed_job_pages_are_skipped(self):
+        for failure in (Page(status=500), CurlError("connection reset")):
+            with self.subTest(failure=failure):
+                self.assertEqual(len(self.collect(self.LISTING, failure, OCAML_PAGE)), 1)
+                self.assertEqual(self.collect(self.LISTING, failure, failure), [])
+
+    def test_no_ocaml_job_is_not_a_failure(self):
+        other = Page("<main><h1>Sales</h1><p>Sell.</p></main>")
+        self.assertEqual(self.collect(self.LISTING, other, other), [])
 
 
 class JaneStreetFailureTests(unittest.TestCase):

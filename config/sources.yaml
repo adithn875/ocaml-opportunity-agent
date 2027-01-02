@@ -257,6 +257,15 @@ companies:
     status: verified
     note: "HTTP 200."
 
+  - name: Vates
+    url: "https://vates.tech/en/careers/"
+    tier: 2
+    method: html
+    status: verified
+    note: >
+      HTTP 200 and robots.txt allows access (checked 2 January 2027).
+      Only roles that mention OCaml or XAPI are kept.
+
 
 social:
 

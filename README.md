@@ -62,6 +62,7 @@ repository between runs.
 | Jane Street | The company's public job data, language-related roles only |
 | Harmonic, Axiom Math, Semgrep, Trilitech, Tweag, Ahrefs, Kronus, Obsidian Systems, Mercury, Supabase, Artificial, Nubank, MatX, Kpler, Tubi, Metabase, PagerDuty, Ledger, Latacora, Griffin, Co–Star, SmartRent, Mux, Duffel | Official Ashby, Greenhouse and Lever job feeds |
 | OCamlPro, TrustInSoft, Frama-C, Inria, FP Launchpad | Their public job pages |
+| [Vates](https://vates.tech/en/careers/) | Public careers page, roles that mention OCaml or XAPI |
 | [FVjobs](https://jobs.typetheoryforall.com/) | Public-domain (CC0) data file, roles that use a functional language; Rust alone does not count |
 | Visitors | The [Suggest a job](https://ocaml-agent.pages.dev/suggest) form, after approval |
 

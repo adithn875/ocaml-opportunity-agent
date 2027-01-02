@@ -14,6 +14,7 @@ from . import ocamlpro_collector
 from . import inria_collector
 from . import trustinsoft_collector
 from . import framac_collector
+from . import vates_collector
 from . import fp_launchpad_collector
 from . import types_collector
 from . import employer_boards_collector
@@ -198,6 +199,10 @@ def main():
 
         ("Frama-C", lambda: framac_collector.save_jobs(
             framac_collector.collect_opportunities()
+        )),
+
+        ("Vates", lambda: vates_collector.save_jobs(
+            vates_collector.collect_opportunities()
         )),
 
         ("FP Launchpad", fp_launchpad_collector.main),
