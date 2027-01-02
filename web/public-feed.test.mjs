@@ -106,6 +106,10 @@ function createHarness({ rows = [], responses, search = "", jobsElement = new El
     order(...args) { calls.push(["order", ...args]); return query; },
     range(...args) {
       calls.push(["range", ...args]);
+      return query;
+    },
+    abortSignal(signal) {
+      assert.ok(signal instanceof AbortSignal);
       const response = queue.shift();
       return response instanceof Error ? Promise.reject(response) : Promise.resolve(response);
     },
@@ -454,6 +458,33 @@ test("roles already in the page stay until the full cards are ready", async () =
   assert.deepEqual(harness.elements.jobsElement.children, [published]);
   await loading;
   assert.deepEqual(harness.titles(), ["Job 1"]);
+});
+
+test("an old job file is used when Supabase fails", async () => {
+  const old = [job(1, { last_seen_at: "2026-12-23T07:40:20+00:00" })];
+  const harness = createHarness({ responses: [new Error("offline")], loadJobFile: async () => old });
+  await harness.feed.loadJobs();
+  assert.deepEqual(harness.titles(), ["Job 1"]);
+  assert.match(harness.elements.message.textContent, /Updated 23 Dec 2026/);
+  assert.equal(harness.errors.length, 1);
+});
+
+test("published roles stay below the error, and through a retry", async () => {
+  const jobsElement = new Element();
+  const published = new Element("article");
+  jobsElement.append(published);
+  const harness = createHarness({ jobsElement, responses: [new Error("offline"), { data: [job(1)], error: null }] });
+  await harness.feed.loadJobs();
+  assert.equal(jobsElement.children.length, 2);
+  assert.equal(jobsElement.children[1], published);
+  harness.button("Retry").click();
+  assert.deepEqual(jobsElement.children, [published]);
+  await new Promise((resolve) => setTimeout(resolve));
+  assert.deepEqual(harness.titles(), ["Job 1"]);
+});
+
+test("the page still works when the Supabase library does not load", () => {
+  assert.match(publicApp, /config\?\.supabaseUrl && window\.supabase\s*\?/);
 });
 
 test("public job links reject unsafe database URLs but preserve HTTP(S) links", async () => {

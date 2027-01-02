@@ -4,7 +4,7 @@ import { companyLabel, displayTitle, expandLocation, groupKey, jobType } from ".
 import { dateLabel, dayFound, isCurrent, isListed, parseDate, withoutCopies } from "../web/job-status.js";
 import { jobLanguages } from "../web/languages.js";
 
-const SITE = "https://ocaml-agent.pages.dev/";
+export const SITE = "https://ocaml-agent.pages.dev/";
 const EMPTY_LIST = '<section id="jobs" aria-label="Job listings" tabindex="-1"></section>';
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 

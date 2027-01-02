@@ -9,6 +9,9 @@ import { findLanguage, jobLanguages, LANGUAGES } from "./languages.js";
 export const MAX_JOBS = 1000;
 export const JOB_FILE_MAX_AGE_DAYS = 2;
 export const CARDS_PER_PAGE = 20;
+// Long enough for a slow phone: the published roles stay on screen meanwhile.
+const FILE_TIMEOUT_MS = 15_000;
+const SUPABASE_TIMEOUT_MS = 45_000; // The full list can take 10 seconds on a good connection.
 export const JOB_LIST_FIELDS = [
   "id", "source_url", "title", "company", "description", "location", "source",
   "posted_date", "last_seen_at", "tags", "employment_type", "llm_score", "final_score", "first_seen",
@@ -21,7 +24,7 @@ const OLD_TOPICS = { "Rocq / Coq": "Rocq", "Functional programming": "Other func
 const LOAD_ERROR = "We couldn't load the jobs. Please try again.";
 
 async function fetchJobFile() {
-  const response = await fetch("jobs.json", { signal: AbortSignal.timeout(5000) });
+  const response = await fetch("jobs.json", { signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`jobs.json returned HTTP ${response.status}`);
   return response.json();
 }
@@ -49,8 +52,8 @@ export function createPublicJobFeed({
     language: languageFilter, source: sourceFilter, sort: sortFilter,
   };
   let listings = null;
-  // The published page already lists the roles, so they stay on screen during the first load.
-  let hasPublishedRoles = jobsElement.children.length > 0;
+  // The published page already lists the roles, so they stay on screen until the full cards are ready.
+  const publishedRoles = [...jobsElement.children];
   let visibleCards = CARDS_PER_PAGE;
 
   function element(tag, className, text) {
@@ -328,8 +331,8 @@ export function createPublicJobFeed({
   function showPlaceholders() {
     message.textContent = "Loading roles…";
     moreButton.hidden = true;
-    if (hasPublishedRoles) {
-      hasPublishedRoles = false;
+    if (publishedRoles.length) {
+      jobsElement.replaceChildren(...publishedRoles);
       return;
     }
     jobsElement.replaceChildren(...Array.from({ length: 3 }, () => {
@@ -347,17 +350,26 @@ export function createPublicJobFeed({
     text.setAttribute("role", "alert");
     const panel = element("div", "feed-panel");
     panel.append(text, button("Retry", () => { jobsElement.focus(); void loadJobs(); }));
-    jobsElement.replaceChildren(panel);
+    jobsElement.replaceChildren(panel, ...publishedRoles);
   }
 
-  /** The file made after each daily run, or null when it is missing or out of date. */
-  async function readJobFile() {
+  /** The file made after each daily run. An out-of-date file is used only when Supabase fails. */
+  async function readJobs() {
+    let fileRows = null;
     try {
       const rows = await loadJobFile();
-      const age = now() - lastUpdate(rows);
-      return age <= JOB_FILE_MAX_AGE_DAYS * 24 * 60 * 60 * 1000 ? rows : null;
+      const updated = lastUpdate(rows);
+      if (now() - updated <= JOB_FILE_MAX_AGE_DAYS * 24 * 60 * 60 * 1000) return rows;
+      if (updated) fileRows = rows;
     } catch {
-      return null;
+      // Missing or broken, so ask Supabase.
+    }
+    try {
+      return await readSupabase();
+    } catch (error) {
+      if (!fileRows) throw error;
+      logError(error);
+      return fileRows;
     }
   }
 
@@ -367,7 +379,8 @@ export function createPublicJobFeed({
       .select(JOB_LIST_FIELDS)
       .not("final_score", "is", null)
       .order("final_score", { ascending: false })
-      .range(0, MAX_JOBS - 1);
+      .range(0, MAX_JOBS - 1)
+      .abortSignal(AbortSignal.timeout(SUPABASE_TIMEOUT_MS));
     if (error) throw error;
     return data;
   }
@@ -376,7 +389,7 @@ export function createPublicJobFeed({
     showPlaceholders();
     let rows;
     try {
-      rows = await readJobFile() || await readSupabase();
+      rows = await readJobs();
     } catch (error) {
       showError(error);
       return;

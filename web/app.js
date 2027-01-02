@@ -21,7 +21,8 @@ const elements = {
 if (!config?.supabaseUrl) console.error("web/config.js has no Supabase project values.");
 
 const feed = createPublicJobFeed({
-  client: config?.supabaseUrl
+  // The client is only needed when jobs.json is missing or old, so the page works without it.
+  client: config?.supabaseUrl && window.supabase
     ? window.supabase.createClient(config.supabaseUrl, config.supabasePublishableKey)
     : null,
   elements,
